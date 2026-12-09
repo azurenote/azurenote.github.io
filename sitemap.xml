@@ -14,6 +14,10 @@
         <lastmod>2026-06-19</lastmod>
     </url>
     <url>
+        <loc>https://enseed.dev/posts/lua-strategy-runtime/</loc>
+        <lastmod>2026-06-17</lastmod>
+    </url>
+    <url>
         <loc>https://enseed.dev/posts/markdown-style/</loc>
         <lastmod>2026-12-01</lastmod>
     </url>
@@ -52,6 +56,9 @@
         <loc>https://enseed.dev/tags/linux/</loc>
     </url>
     <url>
+        <loc>https://enseed.dev/tags/lua/</loc>
+    </url>
+    <url>
         <loc>https://enseed.dev/tags/markdown/</loc>
     </url>
     <url>
@@ -59,6 +66,12 @@
     </url>
     <url>
         <loc>https://enseed.dev/tags/php/</loc>
+    </url>
+    <url>
+        <loc>https://enseed.dev/tags/rust/</loc>
+    </url>
+    <url>
+        <loc>https://enseed.dev/tags/script/</loc>
     </url>
     <url>
         <loc>https://enseed.dev/tags/tema/</loc>

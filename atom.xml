@@ -365,6 +365,177 @@ CI 러너를 붙이기 전까지는 lint와 링크 검사를 필수 검사로 �
         
     </entry>
     <entry xml:lang="ko">
+        <title>전략 스크립트 런타임으로 Lua를 고른 이유</title>
+        <published>2026-06-17T00:00:00+00:00</published>
+        <updated>2026-06-17T00:00:00+00:00</updated>
+        
+        <author>
+          <name>Unknown</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://enseed.dev/posts/lua-strategy-runtime/"/>
+        <id>https://enseed.dev/posts/lua-strategy-runtime/</id>
+        
+        <content type="html" xml:base="https://enseed.dev/posts/lua-strategy-runtime/">&lt;!-- 원천: content/drafts/ADR1.md (초안, 2026-05-09), 트레이딩 서비스 ADR 2026-06-17 script runtime lua, 후속 ADR(2026-06-17 incremental TA, 06-21 hot reload, 06-22 strategy header, 10-16 sandbox deadline bypass, 11-09 lua number, 11-11 input fail-closed, 11-12 ta/plot nil) --&gt;
+&lt;p&gt;개인 트레이딩 시스템의 여러 전략을 동시에 실행하기 위한 서비스를 구현하면서, 전략을 어떤 언어로 쓰게 할지 정해야 했다.
+처음에는 성능을 이유로 LuaJIT을 골랐다.
+그러나 최종적으로는 Lua 5.4로 결정했다. 그 근거에서 성능은 아예 빠져 있었다.
+이 글은 같은 질문에 두 번 답하면서 무엇이 바뀌었는지, 그리고 Lua 5.4에 자리를 잡은 뒤 실제로 부딪힌 문제들을 정리한 것이다.&lt;/p&gt;
+&lt;h2 id=&quot;why-scripting&quot;&gt;왜 스크립트 런타임인가&lt;/h2&gt;
+&lt;p&gt;자원이 제한된 home-lab에서 분석과 실행을 함께 돌려야 해서, 처음부터 Python 대신 Rust로 서비스를 만들기로 했다.
+그런데 컴파일 언어로 전략까지 구현하는 것은 다음과 같은 문제가 있어 적합하지 않다.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;전략이나 파라미터를 바꿀 때마다 다시 컴파일하고 배포해야 한다.&lt;/li&gt;
+&lt;li&gt;전략 하나만 따로 배포하거나 갈아 끼울 수 없다.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;TradingView의 PineScript가 보여 준 것은 &quot;하위 인프라를 몰라도 금융 도메인 지식만으로 전략을 표현할 수 있어야 한다&quot;는 점이다.
+이걸 자체 호스팅 환경에서 실거래까지 이어지게 하려면 엔진 안에서 스크립트 런타임이 동작해야 했다.&lt;/p&gt;
+&lt;h2 id=&quot;first-answer&quot;&gt;1단계 결론: LuaJIT&lt;/h2&gt;
+&lt;p&gt;초안이 세운 요건 가운데 가장 앞에 있던 것은 백테스트 속도였다.
+1분봉 2년치, 약 100만 개의 바를 10초 안에 돌리는 것이 목표였다.
+후보로는 Rhai, Lua(mlua), Python(pyo3), QuickJS, Starlark를 놓았고, 장기 조사 과제로 Squirrel도 포함시켰다.&lt;sup class=&quot;footnote-reference&quot;&gt;&lt;a href=&quot;#squirrel&quot;&gt;1&lt;/a&gt;&lt;/sup&gt;&lt;/p&gt;
+&lt;p&gt;초안 작성 단계에서 추정한 바 하나당 비용은 다음과 같았다.&lt;/p&gt;
+&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;후보&lt;/th&gt;&lt;th&gt;바 하나당(추정)&lt;/th&gt;&lt;th&gt;100만 바&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;Rhai&lt;/td&gt;&lt;td&gt;30–80µs&lt;/td&gt;&lt;td&gt;30–80초&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;QuickJS&lt;/td&gt;&lt;td&gt;5–15µs&lt;/td&gt;&lt;td&gt;지표를 미리 계산하면 5–15초&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Lua 5.x&lt;/td&gt;&lt;td&gt;10–20µs&lt;/td&gt;&lt;td&gt;10–20초&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;LuaJIT&lt;/td&gt;&lt;td&gt;1–2µs&lt;/td&gt;&lt;td&gt;1–2초&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;p&gt;LuaJIT이면 목표의 5분의 1 시간에 끝난다.
+초안은 여기에 mlua의 tokio async 지원(체결 결과를 Lua coroutine으로 바로 받는 미래 확장)과, 백엔드와 양방향으로 통신하는 gRPC 스트림 설계를 더해 결론을 냈다.&lt;/p&gt;
+&lt;h2 id=&quot;second-answer&quot;&gt;2단계 결론: Lua 5.4&lt;/h2&gt;
+&lt;p&gt;한 달 뒤 엔진을 실제로 설계하면서 두 가지가 바뀌었다.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;지표 계산을 Rust로 넘겼다.&lt;/strong&gt;
+&lt;code&gt;ta.ema&lt;/code&gt;, &lt;code&gt;ta.rsi&lt;/code&gt; 같은 지표는 Rust에 상주하는 증분 상태로 계산하고, 스크립트에는 결과값만 넣어 준다.
+스크립트에는 그 값을 사용한 의사결정 분기만 남는다.
+그러자 인터프리터의 순수한 속도는 더 이상 결정 요인이 아니게 됐다.
+초안의 첫 번째 선택 이유가 아키텍처 변경 하나로 사라진 것이다.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;엔진의 권한을 줄였다.&lt;/strong&gt;
+엔진은 broker credential을 갖지 않고, 시세 데이터는 읽기만 하며, 주문은 백엔드에 이미 있던 전략 이벤트 webhook으로만 보낸다.
+엔진에 보안 구멍이 있거나 오류로 프로세스가 죽더라도 최악의 결과가 &quot;시그널을 놓치는 것&quot;에 그치도록 하려는 설계다.
+그래서 초안의 gRPC 양방향 스트림은 들어가지 않았다.&lt;/p&gt;
+&lt;p&gt;이렇게 되자 요건의 순서가 바뀌었다.&lt;/p&gt;
+&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;요건&lt;/th&gt;&lt;th&gt;내용&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;샌드박스&lt;/td&gt;&lt;td&gt;파일시스템·네트워크·프로세스 접근 차단. 허용되지 않은 접근은 즉시 실패 처리한다(fail-closed).&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;전략 격리&lt;/td&gt;&lt;td&gt;한 전략의 오류·무한 루프·메모리 폭주가 다른 전략에 번지지 않는다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Decimal 정밀도&lt;/td&gt;&lt;td&gt;주문 수량과 가격에 부동소수점 오차가 끼지 않는다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;이식성&lt;/td&gt;&lt;td&gt;외부 의존 없이 정적으로 빌드해서 운영 ARM 머신으로 크로스 컴파일할 수 있다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;멀티스레드&lt;/td&gt;&lt;td&gt;전략 하나에 VM 하나, 스레드 하나. VM이 스레드를 건너갈 수 있어야 한다(&lt;code&gt;Send&lt;/code&gt;).&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;p&gt;이 기준을 놓고 다시 판단하면 LuaJIT은 오히려 불리했다.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;ffi&lt;/code&gt; 라이브러리가 공격면을 넓힌다.&lt;/strong&gt; 스크립트에서 C 함수를 직접 부를 수 있는 통로가 런타임에 들어 있다는 뜻이다. 로드하지 않으면 되지만, 애초에 없는 쪽이 샌드박스를 증명하기 쉽다.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;이식성과 &lt;code&gt;Send&lt;/code&gt; 조합에 제약이 있다.&lt;/strong&gt; 운영 환경이 ARM이고, VM을 전략마다 스레드 하나에 올려야 했다.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;얻을 것이 적다.&lt;/strong&gt; JIT의 이점은 스크립트가 무거운 계산을 할 때 의미가 있는데, 무거운 계산은 이미 Rust로 갔다.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;그래서 결정은 &lt;code&gt;mlua&lt;/code&gt; 0.11에 vendored Lua 5.4였다.&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;toml&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;mlua&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; =&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt; {&lt;/span&gt;&lt;span&gt; version&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; =&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;0.11&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;,&lt;/span&gt;&lt;span&gt; features&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; =&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt; [&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;lua54&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;,&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;vendored&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;,&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;send&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;,&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;serde&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;,&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;macros&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;]&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt; }&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;vendored&lt;/code&gt;: Lua C 코어를 정적으로 함께 빌드해서 시스템 Lua에 기대지 않는다.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;send&lt;/code&gt;: VM을 전략마다 다른 스레드에 올릴 수 있게 한다.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;serde&lt;/code&gt;: 바 데이터와 지표 값을 스크립트 컨텍스트로 넣는다.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;LuaJIT과 Luau는 버린 게 아니라 나중의 성능 옵션으로 남겨 두었다.
+덧붙이면 LuaJIT은 Lua 5.1 언어를 기준으로 하므로, LuaJIT을 고르는 것은 단순히 빠른 Lua를 고르는 게 아니라 언어 버전을 5.1에 묶는 선택이기도 하다.&lt;/p&gt;
+&lt;h3 id=&quot;alternatives&quot;&gt;다른 후보들의 기각 사유&lt;/h3&gt;
+&lt;p&gt;다른 후보들을 제외한 이유는 다음과 같다.&lt;/p&gt;
+&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;후보&lt;/th&gt;&lt;th&gt;빠진 이유&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;Rhai&lt;/td&gt;&lt;td&gt;순수 Rust이고 샌드박스도 좋다. 하지만 포지션을 &lt;code&gt;Map&lt;/code&gt;으로만 다뤄야 해 표현력과 타입 안전성이 약하고, PineScript의 &lt;code&gt;close[1]&lt;/code&gt; 같은 패턴을 옮기면 장황해진다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Python (pyo3)&lt;/td&gt;&lt;td&gt;샌드박스가 사실상 불가능하다. &lt;code&gt;__builtins__&lt;/code&gt;를 지워도 &lt;code&gt;().__class__.__bases__[0].__subclasses__()&lt;/code&gt; 같은 객체 그래프 경로를 막을 수 없다. 전략 격리에는 subinterpreter가 필요하고 GIL도 걸린다. Polars를 쓰기로 한 순간 pandas 생태계라는 장점도 사라졌다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;QuickJS&lt;/td&gt;&lt;td&gt;클래스 문법과 TypeScript 정의 파일 덕분에 작성 경험은 가장 좋다. 당시에는 &lt;code&gt;Number&lt;/code&gt;의 &lt;code&gt;f64&lt;/code&gt; 정밀도(&lt;code&gt;0.1 + 0.2 ≠ 0.3&lt;/code&gt;)와 &lt;code&gt;rquickjs&lt;/code&gt; 바인딩의 검증 이력, 1단계 성능 경계를 이유로 보류했다. 다만 Lua도 부동소수는 똑같이 &lt;code&gt;f64&lt;/code&gt;여서, 정밀도 문제는 결국 뒤에서 Rust 경계로 풀어야 했다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Starlark&lt;/td&gt;&lt;td&gt;언어 설계 자체가 샌드박스(&lt;code&gt;import&lt;/code&gt;·I/O 없음)라 매력적이다. 하지만 클래스도, 바뀌는 전역 변수도 없어서 바와 바 사이에 상태를 들고 가는 PineScript 패턴과 맞지 않는다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Squirrel(포크)&lt;/td&gt;&lt;td&gt;네이티브 클래스, try/catch, 참조 카운팅(GC 정지 없음)으로 PineScript를 대신할 &lt;em&gt;언어&lt;/em&gt;로는 가장 낫다. 하지만 업스트림 개발이 멈춰 포크를 전제로 해야 하고, Rust 바인딩과 &lt;code&gt;series&lt;/code&gt;·&lt;code&gt;var&lt;/code&gt;·암묵 실행 모델도 직접 만들어야 해서 장기 과제로 미뤘다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;WASM&lt;/td&gt;&lt;td&gt;인스턴스별 메모리 격리와 핫스왑은 이상적이지만 컴파일러 서비스와 툴체인 비용이 크다. 작성 언어와 실행 포맷은 별개의 층위라 따로 미뤘다.&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;p&gt;Squirrel을 미루면서 초안과 최종 ADR이 똑같이 남긴 말이 있다.
+이 결정의 진짜 산출물은 &lt;strong&gt;언어가 아니라 &lt;code&gt;strategy.*&lt;/code&gt;·&lt;code&gt;ta.*&lt;/code&gt; API다.&lt;/strong&gt;
+API가 안정되면 그게 나중에 어떤 언어를 쓰든 표준 라이브러리 스펙이 된다.&lt;/p&gt;
+&lt;h2 id=&quot;sandbox&quot;&gt;샌드박스&lt;/h2&gt;
+&lt;p&gt;Lua를 고른 큰 이유 중 하나는 허용 범위를 코드로 명시할 수 있다는 점이었다.&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;rust&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-9 z-d-9&quot;&gt;let&lt;/span&gt;&lt;span&gt; lua&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; =&lt;/span&gt;&lt;span class=&quot;z-l-13 z-l-i z-d-15 z-d-i&quot;&gt; Lua&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt;::&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;new_with&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;(&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-13 z-d-15&quot;&gt;    StdLib&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt;::&lt;/span&gt;&lt;span class=&quot;z-l-16 z-d-16&quot;&gt;MATH&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; |&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-15&quot;&gt; StdLib&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt;::&lt;/span&gt;&lt;span class=&quot;z-l-16 z-d-16&quot;&gt;STRING&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; |&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-15&quot;&gt; StdLib&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt;::&lt;/span&gt;&lt;span class=&quot;z-l-16 z-d-16&quot;&gt;TABLE&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;,&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-13 z-d-15&quot;&gt;    LuaOptions&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt;::&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;default&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;)&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;,&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;)&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt;?&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;code&gt;io&lt;/code&gt;, &lt;code&gt;os&lt;/code&gt;, &lt;code&gt;package&lt;/code&gt;, &lt;code&gt;debug&lt;/code&gt;는 이 목록에 없으니 처음부터 로드되지 않는다.
+하나 함정이 있는데, mlua는 요청한 라이브러리만 로드해도 &lt;strong&gt;base 라이브러리는 항상 로드한다.&lt;/strong&gt;
+그래서 base가 주는 &lt;code&gt;load&lt;/code&gt;, &lt;code&gt;loadfile&lt;/code&gt;, &lt;code&gt;dofile&lt;/code&gt;, &lt;code&gt;collectgarbage&lt;/code&gt;를 전역에서 직접 지운다.&lt;/p&gt;
+&lt;p&gt;자원은 세 겹으로 막는다.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;VM마다 메모리 상한(기본 64 MiB)&lt;/li&gt;
+&lt;li&gt;명령어 N개마다 도는 hook과 바당 시간 제한(기본 50ms)&lt;/li&gt;
+&lt;li&gt;넘으면 오류로 끊고, 그 바에서는 주문 의도를 하나도 내보내지 않는다(fail-closed).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;이걸로 끝난 줄 알았지만 몇 달 뒤 우회 경로가 나왔다.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;스크립트가 &lt;code&gt;pcall&lt;/code&gt;로 시간 초과 오류를 잡아 삼키고 계속 돌 수 있었다. 그래서 &lt;code&gt;pcall&lt;/code&gt;·&lt;code&gt;xpcall&lt;/code&gt;을 래퍼로 바꿔, 시간 초과로 발생한 오류는 삼키지 않고 다시 던지게 했다.&lt;/li&gt;
+&lt;li&gt;string 패턴 함수(&lt;code&gt;match&lt;/code&gt;·&lt;code&gt;gmatch&lt;/code&gt;·&lt;code&gt;gsub&lt;/code&gt;)는 C 안에서 오래 돌 수 있어 hook이 끼어들 틈이 없다. 입력 길이 상한으로 막는 방식은 우회가 없음을 증명하기 어려워서, 패턴 함수 자체를 막았다.&lt;/li&gt;
+&lt;li&gt;스크립트를 처음 로드할 때 도는 최상위 코드도 같은 시간 제한 안에서 돌게 했다.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&quot;StdLib 플래그로 끝&quot;이라고 생각했던 샌드박스는, 결국 hook이 닿지 않는 C 경로를 하나씩 찾아 닫는 일이었다.&lt;/p&gt;
+&lt;h2 id=&quot;after&quot;&gt;Lua 5.4로 고정한 다음의 일들&lt;/h2&gt;
+&lt;h3 id=&quot;pine-idioms&quot;&gt;PineScript 흉내 내기&lt;/h3&gt;
+&lt;p&gt;PineScript의 개발 경험을 Lua로 바로 풀어낼 수는 없었으므로, 유사한 개발 경험을 만들기 위해 몇 가지 장치를 추가하였다.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;0부터 세는 시계열.&lt;/strong&gt; &lt;code&gt;close(0)&lt;/code&gt;은 현재, &lt;code&gt;close(1)&lt;/code&gt;은 직전 바다. 범위를 벗어나면 Lua &lt;code&gt;nil&lt;/code&gt;이고, 이게 Pine의 &lt;code&gt;na&lt;/code&gt;다. Lua의 1부터 세는 인덱스와 부딪히지 않도록 함수 호출 꼴로 노출했다.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;var&lt;/code&gt;는 따로 만들지 않았다.&lt;/strong&gt; VM을 한 번 로드해 두고 바마다 &lt;code&gt;on_bar()&lt;/code&gt; 콜백만 다시 부르므로, 스크립트 최상위의 &lt;code&gt;local&lt;/code&gt;은 바가 지나도 살아남는다. 그게 곧 &lt;code&gt;var&lt;/code&gt;다.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;호출 위치마다 따로 유지되는 지표 상태.&lt;/strong&gt; Pine처럼 같은 &lt;code&gt;ta.ema&lt;/code&gt;도 부른 자리마다 자기 상태를 갖는다. 대신 Pine과 마찬가지로 &quot;지표는 조건 분기 밖에서 매 바 부른다&quot;는 제약을 받아들였다.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;헤더는 테이블 호출로.&lt;/strong&gt; Lua에는 이름 붙은 인자가 없어서, Pine의 &lt;code&gt;strategy()&lt;/code&gt; 헤더를 &lt;code&gt;strategy{ title = ..., pyramiding = 2 }&lt;/code&gt; 꼴로 옮겼다.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;f64-decimal&quot;&gt;f64와 Decimal 사이의 경계&lt;/h3&gt;
+&lt;p&gt;Lua의 수는 f64이고 주문은 Decimal이다.
+그래서 스크립트가 넘긴 수를 Decimal로 바꾸는 경계가 한 곳 생긴다.
+처음에는 &lt;code&gt;Decimal::try_from(f64)&lt;/code&gt;를 썼는데, 수량이 약 419만(2²²)을 넘자 &lt;code&gt;4250388.48&lt;/code&gt;이 &lt;code&gt;4250388.480000001&lt;/code&gt;로 바뀌었다.
+그 크기부터 f64 간격이 1e-9보다 작아져서, 유효 숫자 16자리에서 끊는 변환이 소수 9자리 꼬리를 남긴 것이다.&lt;/p&gt;
+&lt;p&gt;고친 방법은 f64를 &quot;같은 f64로 되돌아오는 가장 짧은 십진 표현&quot;으로 적은 뒤 그 문자열을 Decimal로 파싱하는 것이었다.&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;rust&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;format!&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;{&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;}&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;,&lt;/span&gt;&lt;span&gt; x&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;)&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;스크립트에 적은 리터럴은 적은 그대로 들어오고, 계산한 값은 그 f64가 뜻하는 가장 짧은 수로 들어온다.&lt;/p&gt;
+&lt;p&gt;반대로 이 변환이 정확해지자 다른 문제가 드러났다.
+&lt;code&gt;100.07 + 2 * 0.01&lt;/code&gt;처럼 Lua에서 계산한 가격은 &lt;code&gt;100.08999999999999&lt;/code&gt;처럼 1 ULP 잡음을 달고 온다.
+이걸 틱에 맞추면 뜻한 틱에서 한 칸 밀린다.
+그래서 가격을 틱 단위로 나눈 값이 정수에서 1e-6 이내면 그 틱에 붙이고, 그보다 멀 때만 정해진 방향으로 맞추게 했다.
+&quot;스크립트는 비교만 하고, 주문 수량과 가격은 Rust가 Decimal로 다시 검증한다&quot;는 처음의 원칙은 맞았지만, 그 경계를 실제로 맞추는 데는 예상보다 손이 많이 갔다.&lt;/p&gt;
+&lt;h3 id=&quot;fail-closed&quot;&gt;의도를 명시적으로 표현하게 강제하기&lt;/h3&gt;
+&lt;p&gt;런타임을 쓰다 보면 잘못된 입력이 오류가 아니라 &quot;다른 뜻&quot;이 되는 순간이 가장 위험하다.
+예를 들어 진입 방향을 빠뜨리면 롱으로 처리되는 식이다.
+그래서 입력 규칙도 샌드박스와 같은 원칙, 즉 fail-closed로 맞췄다.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;방향은 &lt;code&gt;strategy.long&lt;/code&gt;·&lt;code&gt;strategy.short&lt;/code&gt; 두 값만 받고, 생략하면 오류다.&lt;/li&gt;
+&lt;li&gt;함수마다 받는 키를 고정해서, 오타 난 키는 무시되지 않고 오류가 된다.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;math.round(x, 2)&lt;/code&gt;처럼 인자 수가 틀린 호출은 오류다. 조용히 버리면 반올림 자릿수가 사라진다.&lt;/li&gt;
+&lt;li&gt;반대로 의도가 분명한 &lt;code&gt;nil&lt;/code&gt;은 받아 준다. &lt;code&gt;plot(name, nil)&lt;/code&gt;은 그 바의 &lt;code&gt;na&lt;/code&gt;이고, &lt;code&gt;nz(nil)&lt;/code&gt;은 대체값을 돌려준다. 다만 값 인자 자체를 빠뜨린 호출은 여전히 오류다.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;hot-reload&quot;&gt;갈아 끼우기&lt;/h3&gt;
+&lt;p&gt;전략을 재시작 없이 바꾸는 핫리로드도 처음 요건에 있었다.
+실제로는 &quot;살릴 상태가 없을 때만 갈아 끼운다&quot;로 정했다.
+포지션도, 열린 거래도, 걸린 주문도 없을 때만 새 VM을 빈 상태로 띄운다.
+실행 중인 상태를 새 스크립트로 옮기는 일은 식별자 안정성과 고아 주문 문제를 한꺼번에 떠안기 때문이다.
+새 버전은 데이터베이스에 늘 기록하되, 실제 적용만 포지션과 주문이 비어 있는 바의 경계까지 미룬다.&lt;/p&gt;
+&lt;h2 id=&quot;retrospective&quot;&gt;돌아보기&lt;/h2&gt;
+&lt;p&gt;초안과 실제 결정을 나란히 놓으면, 언어 비교표의 칸은 거의 같은데 결론이 다르다.
+결정 항목의 가중치를 바꾸었기 때문이다.
+초안은 &quot;스크립트가 지표까지 계산한다&quot;는 전제 위에서 스크립트 자체의 연산 속도를 1순위로 두었고, 그 전제를 바꾼 다음에는 속도를 비교할 이유가 크게 줄어들었다.
+남은 기준은 샌드박스, 격리, 정밀도, 이식성이었고, 그 기준에서는 JIT이 오히려 짐이 되었다.&lt;/p&gt;
+&lt;p&gt;ADR에 남기는 결정은 그 순간의 아키텍처 위에서만 참이다.
+그래서 결정만큼이나 &quot;무엇을 전제로 이렇게 판단했는지&quot;를 함께 적어 두는 게 중요하다.
+언어는 바뀔 수 있어도 그 위에 쌓은 인터페이스 결정은 바꾸기 어렵다.
+실제로 그 뒤 몇 달 동안의 ADR은 대부분 그 API의 의미를 다듬는 이야기였다.&lt;/p&gt;
+&lt;p&gt;Lua를 도입한 선택 자체는 여전히 타당했다.
+다만 후속 작업을 거치고 나니, 샌드박스와 이식성을 이유로 Lua 5.4로 좁혔지만 LuaJIT을 그대로 써도 큰 차이는 없었겠다는 생각이 든다.
+결국 중요한 부분은 런타임 자체보다 전제 위에서 먼저 고정한 책임 경계와 API 쪽에 있었다.&lt;/p&gt;
+&lt;h2 id=&quot;references&quot;&gt;참고&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a rel=&quot;external&quot; href=&quot;https://docs.rs/mlua&quot;&gt;mlua&lt;/a&gt;: &lt;code&gt;StdLib&lt;/code&gt;, &lt;code&gt;Lua::set_memory_limit&lt;/code&gt;, &lt;code&gt;Lua::set_hook&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a rel=&quot;external&quot; href=&quot;https://luajit.org/&quot;&gt;LuaJIT&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a rel=&quot;external&quot; href=&quot;https://www.lua.org/manual/5.4/&quot;&gt;Lua 5.4 Reference Manual&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a rel=&quot;external&quot; href=&quot;https://github.com/khvzak/script-bench-rs&quot;&gt;https://github.com/khvzak/script-bench-rs&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;div class=&quot;footnote-definition&quot; id=&quot;squirrel&quot;&gt;&lt;sup class=&quot;footnote-definition-label&quot;&gt;1&lt;/sup&gt;
+&lt;p&gt;&lt;a rel=&quot;external&quot; href=&quot;http://squirrel-lang.org&quot;&gt;Squirrel&lt;/a&gt;은 Lua보다 OOP 표현력이 좋아서 예전부터 관심이 있었으나, 현재는 업스트림 유지보수가 사실상 중단된 상태라 도입하려면 포크와 자체 유지보수를 전제로 해야 한다.&lt;/p&gt;
+&lt;/div&gt;
+</content>
+        
+    </entry>
+    <entry xml:lang="ko">
         <title>Rocky Linux 10 WiFi 트러블슈팅</title>
         <published>2025-05-26T00:00:00+00:00</published>
         <updated>2025-05-26T00:00:00+00:00</updated>
