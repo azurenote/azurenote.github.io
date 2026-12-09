@@ -176,7 +176,7 @@
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;--blur-glass&lt;/code&gt;&lt;/td&gt;&lt;td&gt;&lt;code&gt;10px&lt;/code&gt;&lt;/td&gt;&lt;td&gt;카드, 스크롤된 헤더의 유리 블러&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;--blur-bg&lt;/code&gt;&lt;/td&gt;&lt;td&gt;&lt;code&gt;20px&lt;/code&gt;&lt;/td&gt;&lt;td&gt;스크롤 블러 베일&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;--blur-glow&lt;/code&gt;&lt;/td&gt;&lt;td&gt;&lt;code&gt;64px&lt;/code&gt;&lt;/td&gt;&lt;td&gt;배경의 흐린 큰 원&lt;/td&gt;&lt;/tr&gt;
-&lt;tr&gt;&lt;td&gt;&lt;code&gt;--content-width&lt;/code&gt;&lt;/td&gt;&lt;td&gt;&lt;code&gt;680px&lt;/code&gt;&lt;/td&gt;&lt;td&gt;글 본문 폭&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;--content-width&lt;/code&gt;&lt;/td&gt;&lt;td&gt;&lt;code&gt;860px&lt;/code&gt;&lt;/td&gt;&lt;td&gt;글 본문 폭&lt;/td&gt;&lt;/tr&gt;
 &lt;tr&gt;&lt;td&gt;&lt;code&gt;--list-width&lt;/code&gt;&lt;/td&gt;&lt;td&gt;&lt;code&gt;1040px&lt;/code&gt;&lt;/td&gt;&lt;td&gt;목록·홈 폭&lt;/td&gt;&lt;/tr&gt;
 &lt;/tbody&gt;&lt;/table&gt;
 &lt;p&gt;다크 모드 선택은 브라우저 &lt;code&gt;localStorage&lt;/code&gt; 의 &lt;code&gt;sb-theme&lt;/code&gt; 에 저장된다.
@@ -191,6 +191,9 @@
 &lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;tags&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; =&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt; [&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;태그1&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;,&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;태그2&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;]&lt;/span&gt;&lt;/span&gt;
 &lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;+++&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;카드에는 태그가 세 개까지만 보인다.
+긴 글은 머리말 끝에 &lt;code&gt;[extra]&lt;/code&gt; 와 &lt;code&gt;toc = true&lt;/code&gt; 를 넣으면 제목 아래에 목차가 생긴다(제목 두 단계까지).
+목차를 켠 글은 스크롤 중 오른쪽 아래의 목차 버튼으로 언제든 목차로 돌아갈 수 있다.
+초안은 &lt;code&gt;draft = true&lt;/code&gt; 로 두면 &lt;code&gt;zola build&lt;/code&gt; 에서 빠지고, &lt;code&gt;zola serve --drafts&lt;/code&gt; 로만 볼 수 있다.
 이미지는 &lt;code&gt;static/images/&lt;/code&gt; 에 두고 본문에서 &lt;code&gt;/images/파일이름.png&lt;/code&gt; 로 부른다.&lt;/p&gt;
 &lt;h2 id=&quot;beuraujeo-hohwan&quot;&gt;브라우저 호환&lt;/h2&gt;
 &lt;p&gt;스타일시트를 읽지 못하는 환경에서는 배경 장식이 통째로 숨고 본문만 보이도록 수정.

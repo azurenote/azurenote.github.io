@@ -54,7 +54,7 @@
   --space-8: 32px;
   --space-12: 48px;
   --space-16: 64px;
-  --content-width: 680px;
+  --content-width: 860px;   /* 본문 폭. 17px 한글 기준 한 줄 약 47자 */
   --list-width: 1040px;
   --radius-sm: 6px;
   --radius-md: 12px;

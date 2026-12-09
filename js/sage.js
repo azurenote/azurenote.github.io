@@ -75,6 +75,26 @@
     window.addEventListener("resize", fit);
   }
 
+  /* 플로팅 이동 버튼. 보이고 숨는 것은 CSS 가 data-scrolled 로 처리한다. */
+  function initFab() {
+    var fab = document.querySelector("[data-sb-fab]");
+    if (!fab) return;
+    var smooth = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    fab.hidden = false;
+    fab.querySelector("[data-sb-fab-top]").addEventListener("click", function () {
+      window.scrollTo({ top: 0, behavior: smooth });
+    });
+    var toc = document.getElementById("sb-toc");
+    var tocBtn = fab.querySelector("[data-sb-fab-toc]");
+    if (toc && tocBtn) {
+      tocBtn.hidden = false;
+      tocBtn.addEventListener("click", function () {
+        toc.open = true;
+        toc.scrollIntoView({ behavior: smooth, block: "start" });
+      });
+    }
+  }
+
   window.SageBlog = { watchScroll: watchScroll };
 
   var html = document.documentElement;
@@ -84,4 +104,5 @@
   });
   initThemeToggle(html);
   fitGarden();
+  initFab();
 })();

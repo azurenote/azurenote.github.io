@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="ko">
+    <title>enseed - agentic-wiki</title>
+    <subtitle>“왜 그렇게 만들었는가 — 배우고 기록하기.”</subtitle>
+    <link rel="self" type="application/atom+xml" href="https://enseed.dev/tags/agentic-wiki/atom.xml"/>
+    <link rel="alternate" type="text/html" href="https://enseed.dev"/>
+    <generator uri="https://www.getzola.org/">Zola</generator>
+    <updated>2026-06-19T00:00:00+00:00</updated>
+    <id>https://enseed.dev/tags/agentic-wiki/atom.xml</id>
+    <entry xml:lang="ko">
+        <title>사람과 에이전트가 함께 쓰는 위키</title>
+        <published>2026-06-19T00:00:00+00:00</published>
+        <updated>2026-06-19T00:00:00+00:00</updated>
+        
+        <author>
+          <name>Unknown</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://enseed.dev/posts/docs-as-code-wiki/"/>
+        <id>https://enseed.dev/posts/docs-as-code-wiki/</id>
+        
+        <content type="html" xml:base="https://enseed.dev/posts/docs-as-code-wiki/">&lt;!-- 원천: docs-hub decisions/2026-06-19-adopt-docs-hub-wiki.md, operations/wiki-agent-protocol.md, research/2026-07-03-context-graph-adoption-evaluation.md --&gt;
+&lt;p&gt;사이드 프로젝트를 진행하면서 동시에 움직이는 저장소가 n개로 늘어났다.
+서비스 본체, 공개용 사이트, 그리고 agent workflow를 고정하는 &lt;a rel=&quot;external&quot; href=&quot;https://github.com/azurenote/workflow-harness&quot;&gt;workflow-harness&lt;/a&gt;까지.
+저장소마다 자기 문서는 잘 갖고 있었지만, 여러 저장소에 걸친 공통 지식을 담을 별도의 repo가 필요했다.
+이 글은 그 지식을 담으려고 만든 위키 저장소와, 거기에 사람과 에이전트가 함께 쓰기 위해 정한 규칙을 정리한 것이다.&lt;/p&gt;
+&lt;h2 id=&quot;problem&quot;&gt;문제: 공통 지식을 어디에서 관리하는가&lt;/h2&gt;
+&lt;p&gt;저장소가 여러 개가 되면 &quot;어느 저장소에도 속하지 않는 지식&quot;이 생긴다.
+여러 서비스가 함께 쓰는 인프라 운영 절차, 둘 이상의 저장소에 영향을 주는 결정, 특정 저장소에 묶이지 않는 조사 결과 같은 것들이다.
+개인적인 선호로 monorepo는 쓰지 않는다.
+관심사가 다른 커밋이 한 로그에 섞여 정리하기 번거로워지기 때문이다.&lt;/p&gt;
+&lt;p&gt;또 한 가지 문제는, 문서를 고치는 주체가 사람 혼자가 아니라 여러 에이전트라는 점이다.
+세션이 끊길 때마다 에이전트는 맥락을 처음부터 다시 읽어야 하고, 여러 에이전트가 같은 문서를 동시에 고칠 수도 있다.
+그래서 위키에 필요한 것은 두 가지였다.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;새 세션이 맥락을 빠르게 복원할 수 있는 정해진 읽기 경로&lt;/li&gt;
+&lt;li&gt;아무거나 쌓이지 않게 막는 쓰기 규칙과, 코드처럼 리뷰를 거치는 변경 흐름&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&quot;decision&quot;&gt;결정: 별도의 docs-as-code 위키 저장소&lt;/h2&gt;
+&lt;p&gt;공통 지식만 담는 저장소를 하나 따로 두기로 했다.
+remote origin은 자체 호스팅한 Forgejo에 두고, 모든 변경은 짧은 브랜치나 worktree에서 작업한 뒤 Forgejo에서 PR로 &lt;code&gt;main&lt;/code&gt;에 합친다.
+저장소마다 고유한 상세 문서와 단일 저장소 ADR은 원래 저장소에 그대로 두고, 위키에는 저장소 사이의 의미와 링크만 남긴다.&lt;/p&gt;
+&lt;p&gt;검토했다가 버린 대안은 다음과 같다.&lt;/p&gt;
+&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;대안&lt;/th&gt;&lt;th&gt;버린 이유&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;서비스 저장소의 &lt;code&gt;docs/&lt;/code&gt; 안에 공통 위키를 둔다&lt;/td&gt;&lt;td&gt;한 저장소의 소유 범위를 넘는 지식이 그 저장소에 종속된다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Forgejo의 Wiki 기능을 쓴다&lt;/td&gt;&lt;td&gt;브랜치와 PR 리뷰, Obsidian 로컬 편집, 에이전트 하네스 연동이 약해진다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;GitHub를 원격으로 쓴다&lt;/td&gt;&lt;td&gt;랩 환경의 핵심 결정이 자체 호스팅 Forgejo였고, GitHub 의존을 없애는 것이 목표였다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;저장소마다 공통 문서를 복제한다&lt;/td&gt;&lt;td&gt;사본끼리 어긋나고, 어느 쪽이 원본인지가 사라진다.&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;p&gt;문서를 코드처럼 다루니 Markdown lint와 내부 링크 검사를 PR에 걸 수 있다.
+문장은 한 줄에 하나씩 쓰기로 했다.
+diff가 문장 단위로 나와서 리뷰가 쉬워지고, 여러 에이전트가 같은 문단을 고쳐도 충돌이 작아진다.&lt;/p&gt;
+&lt;h2 id=&quot;structure&quot;&gt;구조: LLM Wiki 패턴을 Git으로 운영하기&lt;/h2&gt;
+&lt;p&gt;뼈대는 Andrej Karpathy가 정리한 &lt;a rel=&quot;external&quot; href=&quot;https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f&quot;&gt;LLM Wiki 패턴&lt;/a&gt;에서 가져왔다.
+지식 기반을 세 층으로 나누는 방식이다.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Raw:&lt;/strong&gt; 고치지 않는 원천 자료&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Compiled wiki:&lt;/strong&gt; 원천을 바탕으로 LLM이 정리하고 유지하는 문서&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Schema:&lt;/strong&gt; 에이전트가 따르는 운영 규칙&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;이 세 층을 디렉터리와 Git으로 옮기면 다음과 같다.&lt;/p&gt;
+&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;계층&lt;/th&gt;&lt;th&gt;위키 저장소에서&lt;/th&gt;&lt;th&gt;규칙&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;Raw&lt;/td&gt;&lt;td&gt;&lt;code&gt;raw/&lt;/code&gt;, &lt;code&gt;attachments/&lt;/code&gt;, 외부 링크, 다른 저장소의 문서&lt;/td&gt;&lt;td&gt;원천으로만 다루고, 정리한 뒤에도 고쳐 쓰지 않는다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Conversations&lt;/td&gt;&lt;td&gt;&lt;code&gt;conversations/&lt;/code&gt;&lt;/td&gt;&lt;td&gt;대화 전문이 아니라 다음 세션에 넘길 인수인계만 둔다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Compiled wiki&lt;/td&gt;&lt;td&gt;&lt;code&gt;architecture/&lt;/code&gt;, &lt;code&gt;operations/&lt;/code&gt;, &lt;code&gt;decisions/&lt;/code&gt;, &lt;code&gt;research/&lt;/code&gt;, &lt;code&gt;glossary/&lt;/code&gt;, &lt;code&gt;infra/&lt;/code&gt;&lt;/td&gt;&lt;td&gt;docs-as-code 흐름으로 유지한다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Navigation&lt;/td&gt;&lt;td&gt;&lt;code&gt;index.md&lt;/code&gt;, &lt;code&gt;index/&lt;/code&gt;&lt;/td&gt;&lt;td&gt;사람과 에이전트가 함께 읽고 쓰는 시작점.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Log&lt;/td&gt;&lt;td&gt;&lt;code&gt;log.md&lt;/code&gt;&lt;/td&gt;&lt;td&gt;오래 남길 사건만 덧붙인다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Schema&lt;/td&gt;&lt;td&gt;&lt;code&gt;AGENTS.md&lt;/code&gt;, &lt;code&gt;CLAUDE.md&lt;/code&gt;, &lt;code&gt;CONTRIBUTING.md&lt;/code&gt;, 운영 프로토콜&lt;/td&gt;&lt;td&gt;운영 규칙을 바꿀 때만 고친다.&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;p&gt;개인적으로는 가운데 층을 &lt;code&gt;composed wiki&lt;/code&gt;라고 부르고 싶었다.
+코드를 빌드하듯 기계적으로 변환한 결과가 아니라, 에이전트가 원천을 읽고 판단해서 엮은 문서라서 &lt;code&gt;compile&lt;/code&gt;이라는 단어는 어색하게 느껴진다.
+그래도 원래 패턴과 같은 말을 쓰는 편이 덜 헷갈리니, 이 글에서는 Karpathy의 용어를 그대로 따른다.&lt;/p&gt;
+&lt;p&gt;Karpathy 패턴에 없는 층이 하나 있는데, Conversations다.
+에이전트 세션은 자주 끊긴다.
+다음 세션에 필요한 인수인계를 위키 본문에 섞으면 본문이 빠르게 지저분해진다.
+그래서 인수인계만 받는 칸을 따로 두었다.&lt;/p&gt;
+&lt;p&gt;Raw와 Wiki의 경계도 분명히 했다.
+Raw에 있다는 사실만으로 Wiki에 올라갈 자격이 생기지 않는다.
+에이전트가 원천 자료를 문맥에 맞게 &quot;다듬어서&quot; 결론처럼 바꿔 쓰는 일도 막는다.
+Raw는 나중에 근거를 다시 확인하기 위한 자료라서, 손대는 순간 근거로서 가치가 사라진다.&lt;/p&gt;
+&lt;h2 id=&quot;agent-rules&quot;&gt;에이전트가 따르는 규칙&lt;/h2&gt;
+&lt;h3 id=&quot;save-filter&quot;&gt;무엇을 저장하지 않을 것인가&lt;/h3&gt;
+&lt;p&gt;에이전트에게 &quot;정리해서 저장해 줘&quot;라고 하면 무엇이든 저장한다.
+그래서 규칙의 중심은 저장하는 법보다 &lt;strong&gt;저장하지 않는 법&lt;/strong&gt;에 있다.
+Wiki 영역에 쓰려면 아래 다섯 가지 가운데 하나 이상이 참이어야 한다.&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;앞으로 실무에서 반복해서 다시 쓸 정보인가?&lt;/li&gt;
+&lt;li&gt;다른 에이전트나 동료가 일을 이어받으려면 꼭 읽어야 하는가?&lt;/li&gt;
+&lt;li&gt;결정의 근거와 결정한 사람을 나중에 추적해야 하는가?&lt;/li&gt;
+&lt;li&gt;실패한 방식이라 다시 시도하면 안 된다는 위험 정보인가?&lt;/li&gt;
+&lt;li&gt;팀 전체가 맞춰야 하는 공통 규칙이나 디자인 기준인가?&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;하나도 해당하지 않으면 Wiki에 쓰지 않는다.
+원문을 보존할 가치만 있으면 Raw에, 세션 연속성만 필요하면 Conversations에 둔다.
+둘 다 아니면 어디에도 저장하지 않는다.
+일회성 답변, 중간 생각, 검증되지 않은 추측이 Wiki에 쌓이는 것을 &quot;맥락 오염&quot;으로 정의하고, 이 필터로 막는다.&lt;/p&gt;
+&lt;h3 id=&quot;commands&quot;&gt;다섯 개의 명령&lt;/h3&gt;
+&lt;p&gt;에이전트가 위키에서 하는 일은 다섯 개의 명령으로 묶었다.
+사람은 &quot;옵시디언 참조&quot;, &quot;이번 작업 내용 저장해 줘&quot;, &quot;위키 점검&quot;처럼 자연어로 말하고, 에이전트는 그 말을 정해진 명령으로 바꿔 실행한다.&lt;/p&gt;
+&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;명령&lt;/th&gt;&lt;th&gt;하는 일&lt;/th&gt;&lt;th&gt;핵심 규칙&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;reference&lt;/code&gt;&lt;/td&gt;&lt;td&gt;새 세션에서 맥락을 복원한다&lt;/td&gt;&lt;td&gt;파일을 쓰지 않는다. &lt;code&gt;index.md&lt;/code&gt; → &lt;code&gt;log.md&lt;/code&gt; → 규칙 문서 → 관련 인수인계 → 관련 문서 순서로 읽는다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;save&lt;/code&gt;&lt;/td&gt;&lt;td&gt;작업 결과를 오래 남길 맥락으로 저장한다&lt;/td&gt;&lt;td&gt;저장 필터를 먼저 적용한다. 탐색 경로가 바뀌면 색인을, 오래 남길 사건이면 &lt;code&gt;log.md&lt;/code&gt;를 함께 갱신한다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;ingest&lt;/code&gt;&lt;/td&gt;&lt;td&gt;원천 자료를 읽어 위키 문서로 정리한다&lt;/td&gt;&lt;td&gt;원천은 고치지 않는다. 출처, 접근일, 불확실성을 남긴다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;query&lt;/code&gt;&lt;/td&gt;&lt;td&gt;기존 위키를 근거로 답한다&lt;/td&gt;&lt;td&gt;읽은 파일과 근거를 밝힌다. 다시 쓸 만한 분석이면 &lt;code&gt;save&lt;/code&gt; 후보로 표시한다.&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;lint&lt;/code&gt;&lt;/td&gt;&lt;td&gt;위키의 상태를 점검한다&lt;/td&gt;&lt;td&gt;Markdown lint와 링크 검사에 더해, 추측·중복·출처 없는 결정·낡은 규칙을 찾는다.&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;p&gt;&lt;code&gt;reference&lt;/code&gt;가 파일을 쓰지 않는다는 점이 중요하다.
+맥락을 읽다가 저장할 만한 것을 발견해도 바로 쓰지 않고 &quot;이건 &lt;code&gt;save&lt;/code&gt; 대상&quot;이라고 표시만 한다.
+읽기와 쓰기를 나누어 두면 에이전트가 맥락을 불러오는 김에 문서를 고쳐 버리는 일이 없다.&lt;/p&gt;
+&lt;h3 id=&quot;citations&quot;&gt;출처를 문장에 붙이기&lt;/h3&gt;
+&lt;p&gt;에이전트가 쓴 문서에서 가장 믿기 어려운 부분은 &quot;누가 그렇게 말했다&quot;는 문장이다.
+그래서 특정 주체의 판단, 설명, 권고를 서술하는 문장에는 문장 끝에 바로 각주를 단다.
+문서 끝의 참고 목록은 탐색용일 뿐, 문장 단위 근거를 대신하지 못한다.&lt;/p&gt;
+&lt;p&gt;새 정보가 예전 주장을 뒤집으면 조용히 덮어쓰지 않는다.
+예전 주장에 &lt;code&gt;superseded&lt;/code&gt; 표시를 하거나, 바뀐 근거를 함께 남긴다.
+&lt;code&gt;lint&lt;/code&gt;는 이 표시가 빠진 낡은 규칙도 찾아낸다.&lt;/p&gt;
+&lt;h2 id=&quot;context-graph&quot;&gt;다음 고민: context graph&lt;/h2&gt;
+&lt;p&gt;위키가 자리를 잡은 뒤에는, 에이전트가 토큰을 낭비하지 않고 필요한 맥락만 찾아 읽게 하는 방법을 조사해 둘 필요가 있다고 느꼈다.
+그 과정에서 context graph라는 개념을 접했는데, 확인해 보니 같은 이름이 서로 다른 두 가지를 가리키고 있었다.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;학술 쪽:&lt;/strong&gt; 지식그래프(KG)의 삼중항에 관계를 설명하는 문맥을 덧붙여 넷으로 확장하고, LLM으로 후보를 찾고, 순위를 매기고, 추론하는 구조다(&lt;a rel=&quot;external&quot; href=&quot;https://arxiv.org/abs/2406.11160&quot;&gt;arXiv:2406.11160&lt;/a&gt;).
+다루는 단위가 엔티티다.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;실무 쪽:&lt;/strong&gt; 엔티티, 사건, 결정, 정책, 증거를 잇는 &quot;거버넌스되고 질의 가능한 기억 계층&quot;이라는 틀이다(&lt;a rel=&quot;external&quot; href=&quot;https://medium.com/@adnanmasood/context-graphs-a-practical-guide-to-governed-context-for-llms-agents-and-knowledge-systems-c49610c8ff27&quot;&gt;Adnan Masood, Medium&lt;/a&gt;).
+다루는 단위가 문서, 결정, 증거다.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;이 위키와 맞닿는 쪽은 실무 쪽이다. Masood가 꼽은 구성 요소를 위키에 하나씩 대어 보면:&lt;/p&gt;
+&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;구성 요소&lt;/th&gt;&lt;th&gt;위키에서&lt;/th&gt;&lt;th&gt;상태&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;결정과 근거&lt;/td&gt;&lt;td&gt;&lt;code&gt;decisions/&lt;/code&gt;와 문장 단위 각주&lt;/td&gt;&lt;td&gt;있음&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;증거와 출처&lt;/td&gt;&lt;td&gt;문장 단위 각주와 접근일&lt;/td&gt;&lt;td&gt;있음&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;정책&lt;/td&gt;&lt;td&gt;저장 필터와 Wiki 승격 규칙&lt;/td&gt;&lt;td&gt;있음&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;시점 유효성&lt;/td&gt;&lt;td&gt;&lt;code&gt;superseded&lt;/code&gt; 표시와 접근일&lt;/td&gt;&lt;td&gt;있음&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;접근 제어와 개인정보&lt;/td&gt;&lt;td&gt;비밀·토큰·개인정보 저장 금지 규칙&lt;/td&gt;&lt;td&gt;단순한 형태로 있음&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;감사 기록&lt;/td&gt;&lt;td&gt;&lt;code&gt;log.md&lt;/code&gt;와 Git·PR 이력&lt;/td&gt;&lt;td&gt;있음&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;낡은 정책 방어&lt;/td&gt;&lt;td&gt;&lt;code&gt;lint&lt;/code&gt;의 낡은 규칙 점검&lt;/td&gt;&lt;td&gt;있음&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;타입이 있는 링크&lt;/td&gt;&lt;td&gt;타입 없는 Markdown 상대 링크뿐&lt;/td&gt;&lt;td&gt;없음&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;질의별 부분 그래프&lt;/td&gt;&lt;td&gt;&lt;code&gt;reference&lt;/code&gt;·&lt;code&gt;query&lt;/code&gt;가 맥락을 조립하지만 체계는 없음&lt;/td&gt;&lt;td&gt;일부&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;설명 묶음(답 + 근거 경로 + 적용한 정책)&lt;/td&gt;&lt;td&gt;&lt;code&gt;query&lt;/code&gt;가 근거를 밝히지만 형식은 없음&lt;/td&gt;&lt;td&gt;일부&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;p&gt;거버넌스 쪽(정책, 출처, 감사, 시점, 개인정보)은 이미 대부분 갖추고 있었다.
+비어 있는 것은 그래프 쪽, 즉 타입이 있는 연결과 그 연결을 따라가는 체계적인 검색이었다.
+그래서 &quot;context graph 도입&quot;은 새 시스템을 들이는 일이 아니라, 이미 거버넌스가 있는 위키에 그래프 축을 채워 넣는 일로 보는 게 정확했다.&lt;/p&gt;
+&lt;p&gt;규모에 맞는 선택지를 다음과 같이 단계별로 정리했다.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;1단계(가볍고 위험이 낮음):&lt;/strong&gt; 링크에 &lt;code&gt;supersedes&lt;/code&gt;, &lt;code&gt;depends-on&lt;/code&gt;, &lt;code&gt;derived-from&lt;/code&gt; 같은 관계 이름을 붙이고, 중요한 문서에만 최소한의 frontmatter(&lt;code&gt;type&lt;/code&gt;, &lt;code&gt;status&lt;/code&gt;, &lt;code&gt;updated&lt;/code&gt;, &lt;code&gt;sources&lt;/code&gt;)를 둔다.
+Markdown 링크 자체는 그대로라 기존 링크 검사와도 충돌하지 않는다.
+같은 단계에서 &lt;code&gt;query&lt;/code&gt; 답변을 &quot;답, 따라간 근거 경로, 적용한 규칙&quot; 형식으로 고정할 수도 있다.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;2단계(위키가 커지면):&lt;/strong&gt; frontmatter와 타입 링크에서 연결 색인을 뽑아내는 얇은 스크립트를 둔다.
+에이전트가 모든 문서를 통째로 읽지 않고 연결 지도를 따라 필요한 부분만 모을 수 있다.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;3단계(지금은 하지 않음):&lt;/strong&gt; 그래프 DB, 벡터 검색, 규칙 엔진을 갖춘 본격적인 스택.
+실제 내용 문서가 많지 않은 지금 규모에는 지나친 작업이다.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;결과적으로 무거운 인프라 없이 Git, Markdown, frontmatter, 얇은 스크립트로 같은 개념의 축소판을 유지하하기로 결론을 내렸다.&lt;/p&gt;
+&lt;h2 id=&quot;retrospective&quot;&gt;돌아보기&lt;/h2&gt;
+&lt;p&gt;나아진 점은 공통 지식의 위치가 분명해졌다는 것이다.
+&quot;그거 어디 적어 뒀더라&quot;가 &quot;위키에 있거나, 없으면 아직 저장 필터를 통과하지 못한 것&quot;으로 바뀌었다.
+문서에도 PR 리뷰와 lint를 걸 수 있고, Obsidian으로 읽고 고치는 흐름과 Git 흐름을 함께 쓸 수 있다.&lt;/p&gt;
+&lt;p&gt;그 대가로, 저장소 사이의 링크는 계속 손봐야 한다.
+CI 러너를 붙이기 전까지는 lint와 링크 검사를 필수 검사로 강제할 수 없었다.
+그리고 어떤 문서가 저장소 쪽에 있어야 하고 어떤 문서가 위키에 있어야 하는지를, 쓰는 사람과 에이전트가 계속 의식해야 한다.
+이 경계 판단은 규칙으로 완전히 대신할 수 없어서, 결국 사람이 PR에서 한 번 더 보게 된다.&lt;/p&gt;
+&lt;h2 id=&quot;references&quot;&gt;참고&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Andrej Karpathy, &lt;a rel=&quot;external&quot; href=&quot;https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f&quot;&gt;LLM Wiki&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;Chengjin Xu et al., &quot;Context Graph&quot;, &lt;a rel=&quot;external&quot; href=&quot;https://arxiv.org/abs/2406.11160&quot;&gt;arXiv:2406.11160&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;Adnan Masood, &quot;Context Graphs: A Practical Guide to Governed Context for LLMs, Agents, and Knowledge Systems&quot;, &lt;a rel=&quot;external&quot; href=&quot;https://medium.com/@adnanmasood/context-graphs-a-practical-guide-to-governed-context-for-llms-agents-and-knowledge-systems-c49610c8ff27&quot;&gt;Medium&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&quot;[논문리뷰] Context Graph&quot;, &lt;a rel=&quot;external&quot; href=&quot;https://velog.io/@cathx618/%EB%85%BC%EB%AC%B8%EB%A6%AC%EB%B7%B0-Context-Graph&quot;&gt;velog&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a rel=&quot;external&quot; href=&quot;https://github.com/azurenote/workflow-harness&quot;&gt;workflow-harness&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+</content>
+        
+    </entry>
+</feed>

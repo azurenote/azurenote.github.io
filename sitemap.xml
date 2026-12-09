@@ -10,6 +10,10 @@
         <loc>https://enseed.dev/posts/</loc>
     </url>
     <url>
+        <loc>https://enseed.dev/posts/docs-as-code-wiki/</loc>
+        <lastmod>2026-06-19</lastmod>
+    </url>
+    <url>
         <loc>https://enseed.dev/posts/markdown-style/</loc>
         <lastmod>2026-12-01</lastmod>
     </url>
@@ -19,6 +23,10 @@
     <url>
         <loc>https://enseed.dev/posts/restart/</loc>
         <lastmod>2022-01-23T00:37:22+09:00</lastmod>
+    </url>
+    <url>
+        <loc>https://enseed.dev/posts/rocky10-wifi/</loc>
+        <lastmod>2025-05-26</lastmod>
     </url>
     <url>
         <loc>https://enseed.dev/posts/theme-notes/</loc>
@@ -32,7 +40,16 @@
         <loc>https://enseed.dev/tags/</loc>
     </url>
     <url>
+        <loc>https://enseed.dev/tags/agentic-wiki/</loc>
+    </url>
+    <url>
+        <loc>https://enseed.dev/tags/docs/</loc>
+    </url>
+    <url>
         <loc>https://enseed.dev/tags/hoego/</loc>
+    </url>
+    <url>
+        <loc>https://enseed.dev/tags/linux/</loc>
     </url>
     <url>
         <loc>https://enseed.dev/tags/markdown/</loc>
@@ -45,6 +62,9 @@
     </url>
     <url>
         <loc>https://enseed.dev/tags/tema/</loc>
+    </url>
+    <url>
+        <loc>https://enseed.dev/tags/troubleshooting/</loc>
     </url>
     <url>
         <loc>https://enseed.dev/tags/wsl2/</loc>

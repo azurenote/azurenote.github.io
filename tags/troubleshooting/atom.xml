@@ -1,0 +1,312 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="ko">
+    <title>enseed - troubleshooting</title>
+    <subtitle>“왜 그렇게 만들었는가 — 배우고 기록하기.”</subtitle>
+    <link rel="self" type="application/atom+xml" href="https://enseed.dev/tags/troubleshooting/atom.xml"/>
+    <link rel="alternate" type="text/html" href="https://enseed.dev"/>
+    <generator uri="https://www.getzola.org/">Zola</generator>
+    <updated>2025-05-26T00:00:00+00:00</updated>
+    <id>https://enseed.dev/tags/troubleshooting/atom.xml</id>
+    <entry xml:lang="ko">
+        <title>Rocky Linux 10 WiFi 트러블슈팅</title>
+        <published>2025-05-26T00:00:00+00:00</published>
+        <updated>2025-05-26T00:00:00+00:00</updated>
+        
+        <author>
+          <name>Unknown</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://enseed.dev/posts/rocky10-wifi/"/>
+        <id>https://enseed.dev/posts/rocky10-wifi/</id>
+        
+        <content type="html" xml:base="https://enseed.dev/posts/rocky10-wifi/">&lt;!-- docs-hub: operations/rocky10-wifi-troubleshooting.md --&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;환경&lt;/strong&gt;: Rocky Linux 10, Kernel 6.12.0, Intel Wi-Fi 6 AX200&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;증상&lt;/strong&gt;: &lt;code&gt;nmtui&lt;/code&gt; Radio 항목에서 &quot;WiFi Hardware: Missing&quot; 표시, LAN 케이블 연결 불가 환경&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;contents&quot;&gt;목차&lt;/h2&gt;
+&lt;h3 id=&quot;contents-incident-1&quot;&gt;1차 장애 — WiFi Hardware Missing (NetworkManager-wifi 플러그인 누락)&lt;/h3&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#1-initial-symptoms&quot;&gt;초기 증상&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#2-diagnosis-steps&quot;&gt;원인 분석 절차&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#3-prepare-offline-packages&quot;&gt;오프라인 패키지 준비&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#4-install-and-resolve-version-conflicts&quot;&gt;설치 및 버전 충돌 해소&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#5-final-fix-and-connection&quot;&gt;최종 조치 및 연결 완료&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#6-root-cause-summary&quot;&gt;근본 원인 요약&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#7-prevention-checklist&quot;&gt;재발 방지 체크리스트&lt;/a&gt;&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h3 id=&quot;contents-incident-2&quot;&gt;2차 장애 — 재부팅 후 재발 (iwlwifi 펌웨어 서브패키지 누락)&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#8-symptoms-after-reboot&quot;&gt;8. 재부팅 후 재발 증상&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#9-diagnosis-module-ok-pci-probe-failed&quot;&gt;9. 진단 — 모듈은 정상, PCI probe 실패&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#10-firmware-files-missing&quot;&gt;10. 펌웨어 파일 부재 확인&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#11-wrong-reinstall-metapackage&quot;&gt;11. 잘못된 재설치 시도 — 메타패키지 착각&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#12-real-cause-rhel10-firmware-subpackages&quot;&gt;12. 진짜 원인 — RHEL 10 펌웨어 서브패키지 분리&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#13-final-fix-and-reconnect&quot;&gt;13. 최종 조치 및 재연결 완료&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#14-overall-root-cause&quot;&gt;14. 전체 근본 원인 종합&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#15-final-prevention-checklist&quot;&gt;15. 최종 재발 방지 체크리스트&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;1-initial-symptoms&quot;&gt;1. 초기 증상&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;nmtui&lt;/code&gt; → Radio 메뉴에서 &lt;strong&gt;Wi-Fi Hardware: Missing&lt;/strong&gt; 표시&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;nmcli device wifi list&lt;/code&gt; 실행 시 아무 결과 없이 리턴&lt;/li&gt;
+&lt;li&gt;LAN 케이블 연결이 불가한 물리적 환경&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;2-diagnosis-steps&quot;&gt;2. 원인 분석 절차&lt;/h2&gt;
+&lt;h3 id=&quot;2-1-check-hardware-detection&quot;&gt;2-1. 하드웨어 인식 여부 확인&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;lspci&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;nnk&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; |&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt; grep&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;A3&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;i&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; network&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;: Intel Wi-Fi 6 AX200 감지됨. 단, &lt;code&gt;Kernel driver in use:&lt;/code&gt; 라인 부재.&lt;/p&gt;
+&lt;h3 id=&quot;2-2-check-device-state-and-rfkill&quot;&gt;2-2. 디바이스 상태 및 RF kill 확인&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;nmcli&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; device&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; status&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;nmcli&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; radio&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;rfkill&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; list&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;wlp5s0&lt;/code&gt; — TYPE: wifi, STATE: &lt;strong&gt;unmanaged&lt;/strong&gt;&lt;/li&gt;
+&lt;li&gt;rfkill: Soft blocked: no / Hard blocked: no → RF 차단 아님&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;2-3-check-kernel-log&quot;&gt;2-3. 커널 로그 확인&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;dmesg&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; |&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt; grep&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;iE&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;wifi|wlan|iwl|firmware&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;iwlwifi&lt;/code&gt;: Intel Wi-Fi 6 AX200 감지 ✅&lt;/li&gt;
+&lt;li&gt;firmware &lt;code&gt;77.6eaf654b.0&lt;/code&gt; 로드 성공 ✅&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;regulatory.db&lt;/code&gt; 로드 실패 (경미한 부수 이슈)&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&quot;2-4-check-networkmanager-plugin-log&quot;&gt;2-4. NetworkManager 플러그인 로그 확인&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;journalctl&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;u&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; NetworkManager&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;n&lt;/span&gt;&lt;span class=&quot;z-l-16 z-d-16&quot;&gt; 50&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;-no-pager&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;핵심 로그 발견&lt;/strong&gt;:&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;plain&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;(wlp5s0): &amp;#39;wifi&amp;#39; plugin not available: creating generic device&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;→ NetworkManager가 &lt;code&gt;wlp5s0&lt;/code&gt;을 WiFi 디바이스가 아닌 &lt;strong&gt;Generic 디바이스&lt;/strong&gt;로 처리 중.
+→ &lt;strong&gt;&lt;code&gt;NetworkManager-wifi&lt;/code&gt; 플러그인 미설치&lt;/strong&gt; 확정.&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;3-prepare-offline-packages&quot;&gt;3. 오프라인 패키지 준비&lt;/h2&gt;
+&lt;p&gt;LAN 연결이 불가하므로, 별도 머신에서 패키지를 다운로드하여 USB로 전달.&lt;/p&gt;
+&lt;h3 id=&quot;3-download-on-connected-machine&quot;&gt;다운로드 (인터넷 연결된 Rocky 10 머신에서)&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;dnf&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; download&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;-resolve&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;-destdir=/tmp/wifi-pkgs&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  NetworkManager-wifi&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  NetworkManager&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  NetworkManager-libnm&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  NetworkManager-tui&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  wpa_supplicant&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  linux-firmware&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  wireless-regdb&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;h3 id=&quot;3-caveats&quot;&gt;주의사항&lt;/h3&gt;
+&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;항목&lt;/th&gt;&lt;th&gt;내용&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;아키텍처&lt;/td&gt;&lt;td&gt;대상 머신과 동일 arch 필수 (&lt;code&gt;x86_64&lt;/code&gt;)&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;Rocky 버전&lt;/td&gt;&lt;td&gt;&lt;code&gt;el10&lt;/code&gt; 빌드 확인 — &lt;code&gt;el9&lt;/code&gt; RPM 혼용 불가&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;linux-firmware&lt;/td&gt;&lt;td&gt;noarch, ~100MB 이상 — USB 용량 확인&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;4-install-and-resolve-version-conflicts&quot;&gt;4. 설치 및 버전 충돌 해소&lt;/h2&gt;
+&lt;h3 id=&quot;4-attempt-1-wifi-package-only&quot;&gt;1차 시도 — wifi 패키지 단독 설치&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;dnf&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; install&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;-disablerepo=&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;#39;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;*&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;#39;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; NetworkManager-wifi-1.54.0-3.el10_1.x86_64.rpm&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;에러&lt;/strong&gt;:&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;plain&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;nothing provides NetworkManager(x86-64) = 1:1.54.0-3.el10_1&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;원인&lt;/strong&gt;: USB의 &lt;code&gt;NetworkManager-wifi&lt;/code&gt;는 &lt;code&gt;1.54.0-3.el10_1&lt;/code&gt; 빌드인데,
+시스템에 설치된 &lt;code&gt;NetworkManager&lt;/code&gt;는 &lt;code&gt;1.54.0-1.el10&lt;/code&gt; — &lt;strong&gt;버전 불일치&lt;/strong&gt;.&lt;/p&gt;
+&lt;h3 id=&quot;4-attempt-2-with-networkmanager&quot;&gt;2차 시도 — NM 본체와 함께 설치&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;dnf&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; install&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;-disablerepo=&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;#39;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;*&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;#39;&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  NetworkManager-wifi-1.54.0-3.el10_1.x86_64.rpm&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  NetworkManager-1.54.0-3.el10_1.x86_64.rpm&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  NetworkManager-libnm-1.54.0-3.el10_1.x86_64.rpm&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;에러&lt;/strong&gt;:&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;plain&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;cannot install both NetworkManager-1:1.54.0-3.el10_1 and NetworkManager-1:1.54.0-1.el10&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;package NetworkManager-tui-1:1.54.0-1.el10.x86_64 requires NetworkManager = 1:1.54.0-1.el10&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;원인&lt;/strong&gt;: 기존 설치된 &lt;code&gt;NetworkManager-tui-1.54.0-1.el10&lt;/code&gt;이 구버전 NM에 의존하여 업그레이드 차단.
+USB에 &lt;code&gt;NetworkManager-tui-1.54.0-3.el10_1&lt;/code&gt; RPM 미포함.&lt;/p&gt;
+&lt;h3 id=&quot;4-final-fix-allowerasing-upgrade&quot;&gt;최종 조치 — &lt;code&gt;--allowerasing&lt;/code&gt;으로 tui 제거 후 업그레이드&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;dnf&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; install&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;-disablerepo=&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;#39;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;*&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;#39;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;-allowerasing&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  NetworkManager-1.54.0-3.el10_1.x86_64.rpm&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  NetworkManager-libnm-1.54.0-3.el10_1.x86_64.rpm&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  NetworkManager-wifi-1.54.0-3.el10_1.x86_64.rpm&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  wpa_supplicant-2.11-4.el10.x86_64.rpm&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;--disablerepo=&#39;*&#39;&lt;/code&gt;: 외부 repo 참조 차단, 로컬 RPM만 사용&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;--allowerasing&lt;/code&gt;: 충돌하는 &lt;code&gt;NetworkManager-tui&lt;/code&gt; 자동 제거 허용&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;nmtui&lt;/code&gt;는 제거되지만 &lt;code&gt;nmcli&lt;/code&gt;는 유지됨&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;5-final-fix-and-connection&quot;&gt;5. 최종 조치 및 연결 완료&lt;/h2&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;systemctl&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; restart&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; NetworkManager&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt;#&lt;/span&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt; 디바이스 확인&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;nmcli&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; device&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; status&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt;#&lt;/span&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt; wlp5s0  wifi  disconnected 상태 확인&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt;#&lt;/span&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt; WiFi 활성화 및 연결&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;nmcli&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; radio&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; wifi&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; on&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;nmcli&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; device&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; wifi&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; list&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;nmcli&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; device&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; wifi&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; connect&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;SSID명&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; password&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;패스워드&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;연결 성공&lt;/strong&gt;.&lt;/p&gt;
+&lt;h3 id=&quot;5-after-connection&quot;&gt;WiFi 연결 후 후속 작업&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt;#&lt;/span&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt; NetworkManager-tui 복구&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;dnf&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; install&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; NetworkManager-tui&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt;#&lt;/span&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt; wireless-regdb 설치 (regulatory.db 경고 해소)&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;dnf&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; install&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; wireless-regdb&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;6-root-cause-summary&quot;&gt;6. 근본 원인 요약&lt;/h2&gt;
+&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;단계&lt;/th&gt;&lt;th&gt;원인&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;WiFi Hardware Missing&lt;/td&gt;&lt;td&gt;Minimal 설치 시 &lt;code&gt;NetworkManager-wifi&lt;/code&gt; 패키지 미포함&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;플러그인 미로드&lt;/td&gt;&lt;td&gt;&lt;code&gt;NetworkManager-wifi&lt;/code&gt; 미설치로 NM이 wifi plugin 로드 불가&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;버전 충돌&lt;/td&gt;&lt;td&gt;USB RPM이 &lt;code&gt;1.54.0-3.el10_1&lt;/code&gt;, 시스템은 &lt;code&gt;1.54.0-1.el10&lt;/code&gt; — 마이너 버전 불일치&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;업그레이드 차단&lt;/td&gt;&lt;td&gt;&lt;code&gt;NetworkManager-tui&lt;/code&gt;가 구버전 NM에 hard dependency&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;7-prevention-checklist&quot;&gt;7. 재발 방지 체크리스트&lt;/h2&gt;
+&lt;p&gt;이 시점에 정리한 체크리스트는 2차 장애에서 얻은 항목과 합쳐 &lt;a href=&quot;https://enseed.dev/posts/rocky10-wifi/#15-final-prevention-checklist&quot;&gt;15. 최종 재발 방지 체크리스트&lt;/a&gt;로 옮겼다.&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;incident-2-wifi-lost-after-reboot&quot;&gt;2차 장애 — 재부팅 후 WiFi 재발&lt;/h2&gt;
+&lt;p&gt;&lt;strong&gt;날짜&lt;/strong&gt;: 2025-07-08 (호스트 재부팅 후)
+&lt;strong&gt;증상&lt;/strong&gt;: 1차 장애 해결 후 정상 연결되었으나, &lt;strong&gt;호스트 reboot 이후 &lt;code&gt;nmcli device status&lt;/code&gt;에서 wifi 디바이스가 다시 사라짐&lt;/strong&gt;&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;8-symptoms-after-reboot&quot;&gt;8. 재부팅 후 재발 증상&lt;/h2&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;nmcli&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; device&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; status&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;: &lt;code&gt;lo&lt;/code&gt;, &lt;code&gt;enp0s25&lt;/code&gt;(ethernet)만 표시. &lt;code&gt;wlp5s0&lt;/code&gt; 자체가 목록에서 완전히 사라짐 (1차 장애 때의 &lt;code&gt;unmanaged&lt;/code&gt;와도 다른 상태).&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;9-diagnosis-module-ok-pci-probe-failed&quot;&gt;9. 진단 — 모듈은 정상, PCI probe 실패&lt;/h2&gt;
+&lt;h3 id=&quot;9-1-check-packages-retained&quot;&gt;9-1. 패키지 유지 여부 확인&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;rpm&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;q&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; NetworkManager&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; NetworkManager-wifi&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; NetworkManager-libnm&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; NetworkManager-tui&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;: 1차 장애에서 설치한 패키지 그대로 유지됨. NM 관련 문제 아님.&lt;/p&gt;
+&lt;h3 id=&quot;9-2-check-networkmanager-plugin-loaded&quot;&gt;9-2. NetworkManager 플러그인 로드 확인&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;journalctl&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;b&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;u&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; NetworkManager&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; |&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt; grep&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;i&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;plugin&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;: &lt;code&gt;Loaded device plugin: NMWifiFactory&lt;/code&gt; — &lt;strong&gt;플러그인은 정상 로드됨&lt;/strong&gt;. 1차 장애와는 다른 원인임을 확인.&lt;/p&gt;
+&lt;h3 id=&quot;9-3-check-kernel-module-state&quot;&gt;9-3. 커널 모듈 로드 상태&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;lsmod&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; |&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt; grep&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; iwlwifi&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;: &lt;code&gt;iwlwifi&lt;/code&gt;, &lt;code&gt;cfg80211&lt;/code&gt; 모듈 모두 로드됨 (사용 카운트 0).&lt;/p&gt;
+&lt;h3 id=&quot;9-4-list-interfaces&quot;&gt;9-4. 인터페이스 목록 확인&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;ip&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; link&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; show&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;: &lt;code&gt;wlp5s0&lt;/code&gt; 자체가 목록에 없음 — 이전 장애 시 &lt;code&gt;state DOWN&lt;/code&gt;으로라도 보이던 것과 달리 &lt;strong&gt;인터페이스 자체가 생성되지 않음&lt;/strong&gt;.&lt;/p&gt;
+&lt;h3 id=&quot;9-5-check-rfkill&quot;&gt;9-5. RF kill 확인&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;rfkill&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; list&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;: &lt;code&gt;hci0: Bluetooth&lt;/code&gt;만 표시, &lt;strong&gt;&lt;code&gt;phy0: Wireless LAN&lt;/code&gt; 항목 자체가 없음&lt;/strong&gt; → RF 차단이 아니라 드라이버가 디바이스를 못 잡은 상태.&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;10-firmware-files-missing&quot;&gt;10. 펌웨어 파일 부재 확인&lt;/h2&gt;
+&lt;h3 id=&quot;10-1-dmesg-pci-iwlwifi-probe&quot;&gt;10-1. dmesg에서 PCI/iwlwifi probe 로그 확인&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;dmesg&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; |&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt; grep&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;iE&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;iwlwifi|0000:05:00&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;핵심 에러 발견&lt;/strong&gt;:&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;plain&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;iwlwifi 0000:05:00.0: Detected Intel(R) Wi-Fi 6 AX200 160MHz&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;iwlwifi 0000:05:00.0: Direct firmware load for iwlwifi-cc-a0-77.ucode failed with error -2&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;iwlwifi 0000:05:00.0: no suitable firmware found!&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;iwlwifi 0000:05:00.0: iwlwifi-cc-a0-77 is required&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;→ PCI 디바이스는 정상 감지되나, &lt;strong&gt;ucode 펌웨어 파일 로드 실패&lt;/strong&gt;로 인해 net 인터페이스 자체가 생성되지 않음.&lt;/p&gt;
+&lt;h3 id=&quot;10-2-check-symlinks&quot;&gt;10-2. 심볼릭 링크 확인&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;ls&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;al&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; /lib/firmware/iwlwifi-cc-a0-&lt;/span&gt;&lt;span&gt;*&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;: &lt;code&gt;/lib/firmware/iwlwifi-cc-a0-77.ucode.xz -&amp;gt; intel/iwlwifi/iwlwifi-cc-a0-77.ucode.xz&lt;/code&gt; 심볼릭 링크는 존재.&lt;/p&gt;
+&lt;h3 id=&quot;10-3-check-symlink-targets&quot;&gt;10-3. 심볼릭 링크 대상 실존 여부&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-10 z-l-i z-d-12 z-d-i&quot;&gt;stat&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;L&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; /lib/firmware/iwlwifi-cc-a0-77.ucode.xz&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;: &lt;code&gt;No such file or directory&lt;/code&gt; → &lt;strong&gt;broken symlink 확정&lt;/strong&gt;.&lt;/p&gt;
+&lt;h3 id=&quot;10-4-actual-directory-state&quot;&gt;10-4. 실제 디렉토리 상태&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;ls&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;al&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; /lib/firmware/intel/iwlwifi/&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;:&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;plain&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;total 12&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;drwxr-xr-x. 2 root root    6 ...&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;drwxr-xr-x. 9 root root 8192 ...&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;디렉토리가 완전히 비어있음&lt;/strong&gt; (&lt;code&gt;.&lt;/code&gt;, &lt;code&gt;..&lt;/code&gt;만 존재).&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;11-wrong-reinstall-metapackage&quot;&gt;11. 잘못된 재설치 시도 — 메타패키지 착각&lt;/h2&gt;
+&lt;h3 id=&quot;11-1-reinstall-linux-firmware&quot;&gt;11-1. linux-firmware 재설치 시도&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;rpm&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;q&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; linux-firmware&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt;#&lt;/span&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt; linux-firmware-20260411-19.5.el10_1.noarch&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;dnf&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; reinstall&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;-disablerepo=&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;#39;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;*&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;#39;&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  /opt/wifi-pkgs/pkgs/linux-firmware-20260411-19.5.el10_1.noarch.rpm&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;: &lt;code&gt;Complete!&lt;/code&gt; 로 정상 종료.&lt;/p&gt;
+&lt;h3 id=&quot;11-2-directory-still-empty&quot;&gt;11-2. 그러나 재설치 후에도 디렉토리는 여전히 비어있음&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;ls&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;al&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; /lib/firmware/intel/iwlwifi/&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt;#&lt;/span&gt;&lt;span class=&quot;z-l-8 z-l-i z-d-4 z-d-i&quot;&gt; total 12  (변화 없음)&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;h3 id=&quot;11-3-package-has-no-files&quot;&gt;11-3. 원인 규명 — 패키지 자체에 파일이 없음&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;rpm&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;ql&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; linux-firmware&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; |&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt; grep&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; iwlwifi&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;:&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;plain&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;/usr/lib/firmware/intel/iwlwifi          ← 디렉토리 엔트리만&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;/usr/share/licenses/linux-firmware/LICENCE.iwlwifi_firmware&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;→ &lt;strong&gt;&lt;code&gt;linux-firmware&lt;/code&gt; 패키지 자체에 개별 ucode 파일이 포함되어 있지 않음.&lt;/strong&gt; RPM 신호(&lt;code&gt;rpm -K&lt;/code&gt;)와 마운트 상태(&lt;code&gt;mount | grep firmware&lt;/code&gt;)도 모두 정상이었으므로, 문제는 재설치 대상 패키지 선택 자체에 있었음.&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;12-real-cause-rhel10-firmware-subpackages&quot;&gt;12. 진짜 원인 — RHEL 10 펌웨어 서브패키지 분리&lt;/h2&gt;
+&lt;h3 id=&quot;12-1-list-installed-firmware-packages&quot;&gt;12-1. 설치된 firmware 패키지 전수 확인&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;rpm&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;qa&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; |&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt; grep&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;i&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; firmware&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; |&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt; sort&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;결과&lt;/strong&gt;:&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;plain&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;amd-gpu-firmware, amd-ucode-firmware, atheros-firmware,&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;brcmfmac-firmware, cirrus-audio-firmware, intel-audio-firmware,&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;intel-gpu-firmware, linux-firmware, linux-firmware-whence,&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;mt7xxx-firmware, nvidia-gpu-firmware, nxpwireless-firmware,&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;realtek-firmware, tiwilink-firmware&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;&lt;code&gt;iwlwifi-mvm-firmware&lt;/code&gt; / &lt;code&gt;iwlwifi-dvm-firmware&lt;/code&gt; 패키지가 목록에 없음&lt;/strong&gt; — 애초에 1차 장애 대응 시 오프라인 패키지 다운로드 목록에서 누락되었던 것.&lt;/p&gt;
+&lt;h3 id=&quot;12-2-background&quot;&gt;12-2. 배경&lt;/h3&gt;
+&lt;p&gt;RHEL 10 / Rocky 10부터 &lt;code&gt;linux-firmware&lt;/code&gt;가 벤더/칩셋별 서브패키지로 분리됨:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;linux-firmware&lt;/code&gt; — 공통 라이선스 파일 및 디렉토리 구조만 포함하는 메타 성격 패키지&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;iwlwifi-mvm-firmware&lt;/code&gt; — Intel 최신 칩셋(AX200 등)용, &lt;code&gt;iwlmvm&lt;/code&gt; op_mode 대상&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;iwlwifi-dvm-firmware&lt;/code&gt; — Intel 구형 칩셋용, &lt;code&gt;iwldvm&lt;/code&gt; op_mode 대상&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;즉 &lt;strong&gt;1차 장애 대응 시 &lt;code&gt;linux-firmware&lt;/code&gt;만 받으면 충분하다고 판단한 것이 잘못&lt;/strong&gt;이었고, Intel WiFi 펌웨어는 별도 패키지로 받아야 했음.&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;13-final-fix-and-reconnect&quot;&gt;13. 최종 조치 및 재연결 완료&lt;/h2&gt;
+&lt;h3 id=&quot;13-1-download-on-connected-machine&quot;&gt;13-1. 인터넷 연결된 머신에서 다운로드&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;dnf&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; download&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;-resolve&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;-destdir=/tmp/wifi-pkgs&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  iwlwifi-mvm-firmware&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  iwlwifi-dvm-firmware&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;USB로 대상 머신에 복사.&lt;/p&gt;
+&lt;h3 id=&quot;13-2-force-reinstall&quot;&gt;13-2. 강제 재설치&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;rpm&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;Uvh&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;-replacepkgs&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  iwlwifi-mvm-firmware&lt;/span&gt;&lt;span&gt;*&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;.rpm&lt;/span&gt;&lt;span class=&quot;z-l-15 z-d-13&quot;&gt; \&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;  iwlwifi-dvm-firmware&lt;/span&gt;&lt;span&gt;*&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;.rpm&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;h3 id=&quot;13-3-verify-files&quot;&gt;13-3. 파일 실존 확인&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;ls&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;la&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; /lib/firmware/intel/iwlwifi/&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; |&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt; grep&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; cc-a0-77&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;정상적으로 파일 확인됨.&lt;/p&gt;
+&lt;h3 id=&quot;13-4-reload-module-and-connect&quot;&gt;13-4. 모듈 재로드 및 연결 확인&lt;/h3&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;modprobe&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;r&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; iwlwifi&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;modprobe&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; iwlwifi&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;dmesg&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-5&quot;&gt; |&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt; tail&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; -&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;20&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;nmcli&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; device&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; status&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;rfkill&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; list&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;strong&gt;정상 로드 확인, WiFi 연결 완료.&lt;/strong&gt;&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;14-overall-root-cause&quot;&gt;14. 전체 근본 원인 종합&lt;/h2&gt;
+&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;장애&lt;/th&gt;&lt;th&gt;단계&lt;/th&gt;&lt;th&gt;원인&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;1차&lt;/td&gt;&lt;td&gt;WiFi Hardware Missing&lt;/td&gt;&lt;td&gt;Minimal 설치 시 &lt;code&gt;NetworkManager-wifi&lt;/code&gt; 패키지 미포함&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;1차&lt;/td&gt;&lt;td&gt;플러그인 미로드&lt;/td&gt;&lt;td&gt;&lt;code&gt;NetworkManager-wifi&lt;/code&gt; 미설치로 NM이 wifi plugin 로드 불가&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;1차&lt;/td&gt;&lt;td&gt;버전 충돌&lt;/td&gt;&lt;td&gt;USB RPM &lt;code&gt;1.54.0-3.el10_1&lt;/code&gt; vs 시스템 &lt;code&gt;1.54.0-1.el10&lt;/code&gt; 마이너 버전 불일치&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;1차&lt;/td&gt;&lt;td&gt;업그레이드 차단&lt;/td&gt;&lt;td&gt;&lt;code&gt;NetworkManager-tui&lt;/code&gt;가 구버전 NM에 hard dependency&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;2차&lt;/td&gt;&lt;td&gt;재부팅 후 재발&lt;/td&gt;&lt;td&gt;&lt;code&gt;linux-firmware&lt;/code&gt;만 받고 &lt;strong&gt;&lt;code&gt;iwlwifi-mvm-firmware&lt;/code&gt; 서브패키지 누락&lt;/strong&gt;&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;2차&lt;/td&gt;&lt;td&gt;진단 지연&lt;/td&gt;&lt;td&gt;RHEL 10부터 펌웨어가 벤더별 서브패키지로 분리된 구조 변화를 인지하지 못함&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;p&gt;&lt;strong&gt;핵심 교훈&lt;/strong&gt;: 1차 장애 당시 &lt;code&gt;dmesg&lt;/code&gt;에 &lt;code&gt;loaded firmware version 77.6eaf654b.0&lt;/code&gt; 로그가 있었던 것은, 그 시점엔 &lt;strong&gt;설치 매체(ISO) 또는 이전 설치 과정에서 유입된 펌웨어 파일이 우연히 남아있었기 때문&lt;/strong&gt;으로 추정됨. &lt;code&gt;linux-firmware&lt;/code&gt; 패키지 자체의 재설치·정리 과정(1차 장애의 &lt;code&gt;--allowerasing&lt;/code&gt; 트랜잭션 등)에서 이 파일들이 정리되며 실제 소유 패키지가 없다는 사실이 드러난 것.&lt;/p&gt;
+&lt;hr /&gt;
+&lt;h2 id=&quot;15-final-prevention-checklist&quot;&gt;15. 최종 재발 방지 체크리스트&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;input disabled=&quot;&quot; type=&quot;checkbox&quot;/&gt;
+Minimal ISO 설치 시 &lt;code&gt;NetworkManager-wifi&lt;/code&gt;, &lt;code&gt;wpa_supplicant&lt;/code&gt; 패키지 그룹 명시적 포함&lt;/li&gt;
+&lt;li&gt;&lt;input disabled=&quot;&quot; type=&quot;checkbox&quot;/&gt;
+오프라인 패키지 준비 시 &lt;code&gt;dnf download --resolve&lt;/code&gt; 로 의존성 전체 포함&lt;/li&gt;
+&lt;li&gt;&lt;input disabled=&quot;&quot; type=&quot;checkbox&quot;/&gt;
+USB RPM 다운로드 머신과 대상 머신의 &lt;strong&gt;Rocky 마이너 버전 일치&lt;/strong&gt; 확인&lt;/li&gt;
+&lt;li&gt;&lt;input disabled=&quot;&quot; type=&quot;checkbox&quot;/&gt;
+&lt;code&gt;NetworkManager-tui&lt;/code&gt;도 함께 버전 맞춰 포함&lt;/li&gt;
+&lt;li&gt;&lt;input disabled=&quot;&quot; type=&quot;checkbox&quot;/&gt;
+&lt;code&gt;wireless-regdb&lt;/code&gt; 포함하여 regulatory.db 로드 실패 방지&lt;/li&gt;
+&lt;li&gt;&lt;input disabled=&quot;&quot; type=&quot;checkbox&quot;/&gt;
+&lt;strong&gt;칩셋별 firmware 서브패키지 확인 필수&lt;/strong&gt; — &lt;code&gt;linux-firmware&lt;/code&gt; 하나로 충분하다고 가정하지 말 것
+&lt;ul&gt;
+&lt;li&gt;Intel WiFi (AX200 등, iwlmvm): &lt;code&gt;iwlwifi-mvm-firmware&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Intel WiFi 구형 (iwldvm): &lt;code&gt;iwlwifi-dvm-firmware&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;다른 벤더도 동일 원칙: &lt;code&gt;brcmfmac-firmware&lt;/code&gt;, &lt;code&gt;atheros-firmware&lt;/code&gt;, &lt;code&gt;mt7xxx-firmware&lt;/code&gt;, &lt;code&gt;realtek-firmware&lt;/code&gt; 등 칩셋에 맞는 서브패키지 확인&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;input disabled=&quot;&quot; type=&quot;checkbox&quot;/&gt;
+오프라인 패키지 준비 전, 대상 하드웨어의 정확한 칩셋(&lt;code&gt;lspci -nn&lt;/code&gt;)과 필요한 op_mode(&lt;code&gt;dmesg&lt;/code&gt;의 &lt;code&gt;op_mode&lt;/code&gt; 라인)를 먼저 특정&lt;/li&gt;
+&lt;li&gt;&lt;input disabled=&quot;&quot; type=&quot;checkbox&quot;/&gt;
+&lt;code&gt;rpm -qa | grep -i firmware&lt;/code&gt;로 전체 firmware 패키지 목록을 사전에 인터넷 연결된 머신과 대조&lt;/li&gt;
+&lt;li&gt;&lt;input disabled=&quot;&quot; type=&quot;checkbox&quot;/&gt;
+Kickstart 환경이라면 &lt;code&gt;%packages&lt;/code&gt; 섹션에 wifi 및 칩셋별 firmware 패키지 명시&lt;/li&gt;
+&lt;li&gt;&lt;input disabled=&quot;&quot; type=&quot;checkbox&quot;/&gt;
+재부팅 후에는 &lt;code&gt;dmesg | grep -iE &quot;firmware|iwlwifi&quot;&lt;/code&gt;로 펌웨어 로드 성공 여부를 습관적으로 재확인&lt;/li&gt;
+&lt;/ul&gt;
+&lt;hr /&gt;
+&lt;p&gt;Rocky Linux 10 / NetworkManager 1.54.0 / Intel Wi-Fi 6 AX200 (iwlwifi, iwlmvm)&lt;/p&gt;
+</content>
+        
+    </entry>
+</feed>

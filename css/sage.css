@@ -122,7 +122,20 @@
   line-height: 32px;
   font-weight: 600;
 }
-.sb-list { display: grid; gap: var(--space-6); grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+/* 글 목록: 한 줄에 글 하나. 넓은 화면에서는 날짜를 왼쪽 칸에, 제목·요약·태그를 오른쪽 칸에 둔다. */
+.sb-list { display: flex; flex-direction: column; gap: var(--space-4); }
+@media (min-width: 641px) {
+  .sb-list .sb-card {
+    display: grid;
+    grid-template-columns: 9rem 1fr;
+    column-gap: var(--space-6);
+    padding: 20px var(--space-6);
+  }
+  .sb-list .sb-card > * { grid-column: 2; }
+  .sb-list .sb-card > .sb-card__meta { grid-column: 1; grid-row: 1 / span 3; padding-top: 6px; }
+  .sb-list .sb-card__title { margin-top: 0; }
+  .sb-list .sb-card__excerpt { margin-bottom: var(--space-3); }
+}
 
 @media (max-width: 640px) {
   .sb-hero { padding: var(--space-12) 0 var(--space-8); }
@@ -137,7 +150,7 @@
   display: flex;
   flex-direction: column;
   padding: var(--space-6);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
   background: var(--surface-glass);
   -webkit-backdrop-filter: blur(var(--blur-glass));
@@ -146,7 +159,7 @@
   text-decoration: none;
   transition: transform 250ms ease, border-color 250ms ease, box-shadow 250ms ease;
 }
-.sb-card:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: var(--shadow-card); }
+.sb-card:hover { transform: translateY(-2px); border: 1px solid var(--line-strong); box-shadow: var(--shadow-card); }
 .sb-card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .sb-card__meta {
   font-family: var(--font-mono);
@@ -189,6 +202,34 @@ a.sb-tag:hover { background: var(--forest-700); color: var(--on-accent); }
 
 /* ---------- 6. 본문(Prose) ---------- */
 
+/* 목차(page.toc) */
+.sb-toc {
+  max-width: var(--content-width);
+  margin: 0 0 var(--space-8);
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(var(--blur-glass));
+  backdrop-filter: blur(var(--blur-glass));
+  font-size: 15px;
+  line-height: 24px;
+}
+.sb-toc summary {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+/* 원문 제목에 번호가 붙어 있는 경우가 많아 목록 번호는 붙이지 않는다 */
+.sb-toc ol { margin: var(--space-2) 0 0; padding-left: 0; list-style: none; }
+.sb-toc ol ol { margin-top: 0; padding-left: 16px; color: var(--ink-muted); font-size: 14px; }
+.sb-toc li { margin: 2px 0; }
+.sb-toc a { color: inherit; text-decoration: none; }
+.sb-toc a:hover { color: var(--forest-700); text-decoration: underline; text-underline-offset: 3px; }
+.sb-prose :is(h2, h3, h4) { scroll-margin-top: 80px; }   /* 목차로 이동할 때 고정 헤더에 가리지 않게 */
+
 .sb-prose { max-width: var(--content-width); font-size: 17px; line-height: 30px; color: var(--ink); }
 .sb-prose h2 { margin: var(--space-12) 0 var(--space-4); font-family: var(--font-display); font-size: 24px; line-height: 32px; font-weight: 600; }
 .sb-prose p { margin: 0 0 var(--space-4); }
@@ -199,26 +240,37 @@ a.sb-tag:hover { background: var(--forest-700); color: var(--on-accent); }
   font-size: 0.86em;
   padding: 2px 6px;
   border-radius: var(--radius-sm);
-  background: var(--sage-200);
+  background: var(--surface-300);   /* 코드 블록과 같은 바탕. sage-200 은 배경의 초록 원과 구분되지 않았다 */
 }
 .sb-prose pre {
   margin: var(--space-6) 0;
   padding: var(--space-4) var(--space-6);
   border-radius: var(--radius-md);
-  background: var(--surface-300);
+  /* 오른쪽 아래 모서리에만 보이는 1px 테두리.
+     테두리 자리(border-box)에 모서리에서 퍼지는 원형 그라데이션을 깔고, 안쪽(padding-box)은 바탕색으로 덮는다.
+     원 밖은 바탕색과 같아 테두리가 보이지 않는다. 반경을 키우면 보이는 범위가 넓어진다. */
+  --pre-edge: 120px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--surface-300), var(--surface-300)) padding-box,
+    radial-gradient(circle var(--pre-edge) at 100% 100%, var(--line-strong), var(--surface-300)) border-box;
   overflow-x: auto;
   font-family: var(--font-mono);
   font-size: 14px;
   line-height: 22px;
 }
 .sb-prose pre code { padding: 0; background: none; font-size: inherit; }
+/* 긴 URL·설정값(링크, 인라인 코드)이 좁은 화면 밖으로 나가지 않게 줄을 바꾼다 */
+.sb-prose { overflow-wrap: break-word; }
+.sb-prose :not(pre) > code { overflow-wrap: anywhere; }
 .sb-prose blockquote {
   position: relative;
   margin: var(--space-8) 0;
   padding: 0 0 0 var(--space-12);
   font-family: var(--font-display);
-  font-size: 20px;
-  line-height: 32px;
+  /* 인용이라고 본문보다 크게 쓰지 않는다. 표 아래 덧붙이는 말처럼 짧은 인용이 본문보다 도드라지면 어색하다 */
+  font-size: inherit;
+  line-height: inherit;
   color: var(--ink);
 }
 .sb-prose blockquote::before {
@@ -236,7 +288,7 @@ a.sb-tag:hover { background: var(--forest-700); color: var(--on-accent); }
 
 @media (prefers-reduced-motion: reduce) {
   .sb-bg__glow { animation: none; }
-  .sb-bg__veil, .sb-header, .sb-card { transition: none; }
+  .sb-bg__veil, .sb-header, .sb-card, .sb-fab { transition: none; }
 }
 
 /* ---------- 8. Zola 테마 전용 ---------- */
@@ -264,6 +316,35 @@ a { color: var(--forest-700); }
 .sb-icon-btn svg { width: 16px; height: 16px; }
 .sb-nav { align-items: center; }
 
+/* 플로팅 이동 버튼(맨 위로, 목차로): 스크롤을 시작하면 오른쪽 아래에 나타난다 */
+.sb-fab {
+  position: fixed;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+.sb-fab[hidden], .sb-fab__btn[hidden] { display: none; }
+[data-scrolled="true"] .sb-fab { opacity: 1; transform: none; pointer-events: auto; }
+.sb-fab__btn {
+  width: 40px;
+  height: 40px;
+  border-color: var(--line-strong);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(var(--blur-glass));
+  backdrop-filter: blur(var(--blur-glass));
+  box-shadow: var(--shadow-card);
+}
+@media (max-width: 640px) {
+  .sb-fab { right: var(--space-4); bottom: var(--space-4); }
+}
+
 /* 글 상세 머리 */
 .sb-page-head { padding: var(--space-12) 0 var(--space-8); }
 .sb-page-head h1 {
@@ -285,6 +366,12 @@ a { color: var(--forest-700); }
 .sb-prose table { width: 100%; border-collapse: collapse; margin: var(--space-6) 0; font-size: 15px; line-height: 24px; }
 .sb-prose th, .sb-prose td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); text-align: left; }
 .sb-prose th { font-weight: 600; }
+/* 좁은 화면: 넓은 표는 자르지 않고 표 안에서 가로로 스크롤한다.
+   칸이 지나치게 좁아져 글자가 한두 자씩 꺾이지 않도록 칸의 최소 폭을 둔다. */
+@media (max-width: 640px) {
+  .sb-prose table { display: block; width: auto; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .sb-prose th, .sb-prose td { min-width: 8rem; }
+}
 .sb-prose h3 { margin: var(--space-8) 0 var(--space-3); font-size: 19px; line-height: 28px; font-weight: 600; }
 .sb-prose .footnote-definition { font-size: 15px; line-height: 24px; color: var(--ink-muted); }
 .sb-prose pre[style] { border: 1px solid var(--line); }

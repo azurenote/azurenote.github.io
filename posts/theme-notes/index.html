@@ -24,8 +24,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Serif+KR:wght@500;600&display=swap">
-  <link rel="stylesheet" href="https://enseed.dev/css/tokens.css?h=664e53306c51ac701a38">
-  <link rel="stylesheet" href="https://enseed.dev/css/sage.css?h=f7e28c9581fddcdd73c1">
+  <link rel="stylesheet" href="https://enseed.dev/css/tokens.css?h=3107873ae7e0c3303c1f">
+  <link rel="stylesheet" href="https://enseed.dev/css/sage.css?h=8c519fe12814ecf00f3c">
   <link rel="stylesheet" href="https://enseed.dev/css/bg/garden.css?h=e94bbc8569927ed0d1cb">
   <link rel="stylesheet" href="https://enseed.dev/giallo-light.css" data-sb-hl="light">
   <link rel="stylesheet" href="https://enseed.dev/giallo-dark.css" data-sb-hl="dark">
@@ -267,7 +267,7 @@
 <tr><td><code>--blur-glass</code></td><td><code>10px</code></td><td>카드, 스크롤된 헤더의 유리 블러</td></tr>
 <tr><td><code>--blur-bg</code></td><td><code>20px</code></td><td>스크롤 블러 베일</td></tr>
 <tr><td><code>--blur-glow</code></td><td><code>64px</code></td><td>배경의 흐린 큰 원</td></tr>
-<tr><td><code>--content-width</code></td><td><code>680px</code></td><td>글 본문 폭</td></tr>
+<tr><td><code>--content-width</code></td><td><code>860px</code></td><td>글 본문 폭</td></tr>
 <tr><td><code>--list-width</code></td><td><code>1040px</code></td><td>목록·홈 폭</td></tr>
 </tbody></table>
 <p>다크 모드 선택은 브라우저 <code>localStorage</code> 의 <code>sb-theme</code> 에 저장된다.
@@ -282,6 +282,9 @@
 <span class="giallo-l"><span>tags</span><span class="z-l-2 z-d-5"> =</span><span class="z-l-8 z-d-4"> [</span><span class="z-l-5 z-d-7">&quot;</span><span class="z-l-5 z-d-7">태그1</span><span class="z-l-5 z-d-7">&quot;</span><span class="z-l-8 z-d-4">,</span><span class="z-l-5 z-d-7"> &quot;</span><span class="z-l-5 z-d-7">태그2</span><span class="z-l-5 z-d-7">&quot;</span><span class="z-l-8 z-d-4">]</span></span>
 <span class="giallo-l"><span>+++</span></span></code></pre>
 <p>카드에는 태그가 세 개까지만 보인다.
+긴 글은 머리말 끝에 <code>[extra]</code> 와 <code>toc = true</code> 를 넣으면 제목 아래에 목차가 생긴다(제목 두 단계까지).
+목차를 켠 글은 스크롤 중 오른쪽 아래의 목차 버튼으로 언제든 목차로 돌아갈 수 있다.
+초안은 <code>draft = true</code> 로 두면 <code>zola build</code> 에서 빠지고, <code>zola serve --drafts</code> 로만 볼 수 있다.
 이미지는 <code>static/images/</code> 에 두고 본문에서 <code>/images/파일이름.png</code> 로 부른다.</p>
 <h2 id="beuraujeo-hohwan">브라우저 호환</h2>
 <p>스타일시트를 읽지 못하는 환경에서는 배경 장식이 통째로 숨고 본문만 보이도록 수정.
@@ -290,7 +293,7 @@
 
   </div>
 </article>
-<nav class="sb-pager" aria-label="이전·다음 글"><a class="prev" href="https://enseed.dev/posts/wsl2-xdebug-netsh-proxy/"><small>← 다음 글</small>xdebug, WSL2, vscode</a><a class="next" href="https://enseed.dev/posts/markdown-style/"><small>이전 글 →</small>마크다운 스타일 점검</a>
+<nav class="sb-pager" aria-label="이전·다음 글"><a class="prev" href="https://enseed.dev/posts/docs-as-code-wiki/"><small>← 다음 글</small>사람과 에이전트가 함께 쓰는 위키</a><a class="next" href="https://enseed.dev/posts/markdown-style/"><small>이전 글 →</small>마크다운 스타일 점검</a>
 </nav>
 
   </main>
@@ -301,7 +304,15 @@
       · <a href="https://www.getzola.org">Zola</a>
     
   </footer>
+  <div class="sb-fab" data-sb-fab hidden>
+    <button class="sb-icon-btn sb-fab__btn" type="button" data-sb-fab-toc aria-label="목차로 이동" title="목차" hidden>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg>
+    </button>
+    <button class="sb-icon-btn sb-fab__btn" type="button" data-sb-fab-top aria-label="맨 위로 이동" title="맨 위로">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg>
+    </button>
+  </div>
 
-  <script src="https://enseed.dev/js/sage.js?h=4113674c6d61f736c9ed" defer></script>
+  <script src="https://enseed.dev/js/sage.js?h=50c78e72df47654aa88a" defer></script>
 </body>
 </html>
