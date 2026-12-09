@@ -1,0 +1,162 @@
+/* Sage 배경: garden — 카메라가 정원 속으로 천천히 전진한다.
+   마크업은 templates/backgrounds/garden.html (tools/garden.py 가 생성).
+
+   식물 하나(.pl)마다 깊이 --z 가 0 → 1 로 일정한 속도로 흐른다(모든 식물이 같은 주기 = 같은 전진 속도).
+   원근 배율 --k = 1 / 거리 로(좌우로 벌어지는 정도는 √k 로 줄여 식물이 화면 안에 오래 머물게 했다), 멀리 있을 때(위)는 작고 촘촘하며, 가까워질수록(아래) 커지고 빨리 지나간다.
+   식물은 다 자란 모습으로 띠 위쪽 먼 곳에서 나타나, 아래로 내려오며 커지다가 사라진다.
+   (성장 애니메이션은 너무 먼 곳에서 끝나 보이지 않아 뺐다.) 정원은 헤더부터 히어로 아래 끝까지 깔린다(sage.js 의 fitGarden 이 --gd-area 를 잰다).
+
+   조절 값
+     --gd-plant   가장 가까울 때 식물 한 포기의 크기(영역 높이 기준)
+     --gd-horizon 식물이 태어나는 높이(영역 위에서부터)
+     --gd-period  식물 하나가 태어나서 지나갈 때까지 걸리는 시간 = 전진 속도
+     --gd-far     태어나는 거리(가까운 끝을 1로 둔 배수) */
+
+/* --z: 식물의 깊이. 식물 자신(.pl)만 쓰고 안쪽 SVG 로 물려주지 않는다. */
+@property --z {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.sb-root:has(.sb-bg--garden) {
+  --gd-bg: #ffffff;
+  /* 식물이 헤드라인과 다투지 않도록 테마 녹색을 그대로 쓰지 않고 누른다.
+     --gd-chroma: 채도 배율, --gd-light: 명도 배율(둘 다 1 이면 테마 색 그대로).
+     라이트는 흰 바탕 쪽으로 밝혀 글자와 멀어지게, 다크는 어두운 바탕 쪽으로 낮춘다. */
+  --gd-chroma: 0.4;
+  --gd-light: 1.25;
+  --gd-stem: oklch(from var(--sage-600) calc(l * var(--gd-light)) calc(c * var(--gd-chroma)) h);
+  --gd-t1: oklch(from var(--sage-400) calc(l * var(--gd-light)) calc(c * var(--gd-chroma)) h);
+  --gd-t2: oklch(from var(--sage-600) calc(l * var(--gd-light)) calc(c * var(--gd-chroma)) h);
+  --gd-t3: oklch(from var(--forest-700) calc(l * var(--gd-light)) calc(c * var(--gd-chroma)) h);
+  --gd-pa: oklch(from #f4efe1 calc(l * var(--gd-light)) calc(c * var(--gd-chroma)) h);
+  --gd-pb: oklch(from #e8e2ee calc(l * var(--gd-light)) calc(c * var(--gd-chroma)) h);
+  --gd-pc: oklch(from #dfe9dc calc(l * var(--gd-light)) calc(c * var(--gd-chroma)) h);
+  --gd-petal-line: var(--line-strong);
+  --gd-center: var(--gd-t3);
+  background: var(--gd-bg);
+}
+[data-theme="dark"] .sb-root:has(.sb-bg--garden) {
+  --gd-bg: var(--surface-100);
+  --gd-light: 0.9;
+  --gd-pa: oklch(from #3a3a2e calc(l * var(--gd-light)) calc(c * var(--gd-chroma)) h);
+  --gd-pb: oklch(from #35303d calc(l * var(--gd-light)) calc(c * var(--gd-chroma)) h);
+  --gd-pc: oklch(from #2c3a2f calc(l * var(--gd-light)) calc(c * var(--gd-chroma)) h);
+}
+
+/* 배경 컨테이너는 다른 배경과 같이 화면에 고정된다. 정원은 그 위쪽 띠(헤더 + 히어로 높이)에만 깔린다 */
+.sb-bg--garden { background: transparent; }
+
+/* 정원은 원근 계산에 필요한 기능(@property 로 애니메이션하는 --z, sqrt(), 컨테이너 단위,
+   상대 색 문법)을 모두 지원하는 브라우저에서만 보인다. 그 밖의 브라우저에서는 장식만 빠진다.
+   상대 색 문법을 지원하면 @property 도 지원한다(Chrome 119+, Safari 16.4+, Firefox 128+). */
+.sb-garden { display: none; }
+@supports (width: calc(sqrt(4) * 1cqw)) and (color: oklch(from red l c h)) {
+  .sb-garden { display: block; }
+}
+
+.sb-garden {
+  --gd-period: 64s;
+  --gd-far: 6;
+  --gd-plant: 90cqh;
+  --gd-horizon: 38cqh;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--gd-area, var(--space-16));   /* JS 가 없으면 헤더 높이만 */
+  overflow: hidden;
+  container-type: size;
+  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+}
+/* 페이지 제목(홈 히어로, 목록·태그·소개 등의 머리말)에 바탕색 글로우를 둘러 글자 주변만 식물에서 떼어 낸다 */
+.sb-root:has(.sb-bg--garden) :is(.sb-hero, .sb-page-head) h1 {
+  text-shadow:
+    0 0 2.1px var(--gd-bg),
+    0 0 10.5px var(--gd-bg),
+    0 0 23.1px var(--gd-bg),
+    0 0 42px color-mix(in srgb, var(--gd-bg) 70%, transparent);
+}
+.sb-root:has(.sb-bg--garden) :is(.sb-hero p, .sb-page-head p, .sb-page-head .sb-lede) {
+  text-shadow: 0 0 2.1px var(--gd-bg), 0 0 8.4px var(--gd-bg), 0 0 16.8px var(--gd-bg);
+}
+
+/* 글 본문 페이지에서는 정원을 옅게 깔아 글자와 다투지 않게 한다 */
+.sb-root:has(.sb-main--read) .sb-garden { opacity: 0.35; }
+
+/* ---- 식물 한 포기: 깊이 → 위치·크기·투명도 ---- */
+.sb-garden .pl {
+  --k: calc(1 / (var(--gd-far) - (var(--gd-far) - 1) * var(--z)));        /* 1/far … 1 */
+  --kn: calc((var(--k) - 1 / var(--gd-far)) / (1 - 1 / var(--gd-far)));  /* 0 … 1 */
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--gd-plant);
+  height: var(--gd-plant);
+  margin: calc(var(--gd-plant) * -1) 0 0 calc(var(--gd-plant) * -0.5);  /* 밑동 가운데가 기준점 */
+  transform-origin: 50% 100%;
+  transform:
+    translate(
+      calc(50cqw + var(--lane) * sqrt(var(--k)) * 0.94cqw),
+      calc(var(--gd-horizon) + (118cqh - var(--gd-horizon)) * var(--kn))
+    )
+    scale(calc(var(--k) * var(--sz)));
+  opacity: min(clamp(0, var(--z) / 0.08, 1), clamp(0, (1 - var(--kn)) / 0.45, 1));
+  z-index: calc(var(--z) * 1000);
+  animation: gd-z var(--gd-period) linear calc(var(--ph) * var(--gd-period) * -1) infinite;
+}
+.sb-garden .sw {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transform-origin: 50% 100%;
+  animation: gd-sway var(--sw) ease-in-out infinite alternate;
+}
+
+/* 영역이 히어로까지 넓어지면 지평선을 올리고 식물 크기를 영역에 맞춘다 */
+@container (min-height: 160px) {
+  .sb-garden .pl { --gd-plant: 62cqh; --gd-horizon: 20cqh; }
+}
+
+/* 모바일에서는 식물을 절반으로 줄인다(한 포기 건너 하나씩 뺀다. 주기 안의 순서대로 놓여 있어 고르게 빠진다) */
+@media (max-width: 640px) {
+  .sb-garden .pl:nth-child(2n) { display: none; }
+}
+
+/* ---- 식물 모양 ---- */
+.sb-garden .st {
+  fill: none;
+  stroke: var(--gd-stem);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.sb-garden .st--blade { stroke-width: 2.6; }
+.sb-garden .st--blade.t1 { stroke: var(--gd-t1); }
+.sb-garden .st--blade.t2 { stroke: var(--gd-t2); }
+.sb-garden .st--blade.t3 { stroke: var(--gd-t3); }
+
+.sb-garden .lf.t1, .sb-garden .bd.t1 { fill: var(--gd-t1); }
+.sb-garden .lf.t2, .sb-garden .bd.t2 { fill: var(--gd-t2); }
+.sb-garden .lf.t3, .sb-garden .bd.t3 { fill: var(--gd-t3); }
+
+.sb-garden .pt { stroke: var(--gd-petal-line); stroke-width: 0.8; }
+.sb-garden .pa { fill: var(--gd-pa); }
+.sb-garden .pb { fill: var(--gd-pb); }
+.sb-garden .pc { fill: var(--gd-pc); }
+.sb-garden .ct { fill: var(--gd-center); }
+
+@keyframes gd-z {
+  from { --z: 0; }
+  to   { --z: 1; }
+}
+@keyframes gd-sway {
+  from { transform: rotate(-1.6deg); }
+  to   { transform: rotate(1.8deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-garden .pl { animation: none; --z: var(--zs); }
+  .sb-garden .sw { animation: none; }
+}

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="ko">
+    <title>enseed - markdown</title>
+    <subtitle>“왜 그렇게 만들었는가 — 배우고 기록하기.”</subtitle>
+    <link rel="self" type="application/atom+xml" href="https://enseed.dev/tags/markdown/atom.xml"/>
+    <link rel="alternate" type="text/html" href="https://enseed.dev"/>
+    <generator uri="https://www.getzola.org/">Zola</generator>
+    <updated>2026-12-01T00:00:00+00:00</updated>
+    <id>https://enseed.dev/tags/markdown/atom.xml</id>
+    <entry xml:lang="ko">
+        <title>마크다운 스타일 점검</title>
+        <published>2026-12-01T00:00:00+00:00</published>
+        <updated>2026-12-01T00:00:00+00:00</updated>
+        
+        <author>
+          <name>Unknown</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://enseed.dev/posts/markdown-style/"/>
+        <id>https://enseed.dev/posts/markdown-style/</id>
+        
+        <content type="html" xml:base="https://enseed.dev/posts/markdown-style/">&lt;p&gt;본문은 17px, 행간 30px이다.
+&lt;a rel=&quot;external&quot; href=&quot;https://www.getzola.org&quot;&gt;링크&lt;/a&gt;는 숲색 글자에 세이지 밑줄을 쓴다.
+인라인 코드는 &lt;code&gt;zola serve&lt;/code&gt;처럼 보인다.&lt;/p&gt;
+&lt;h2 id=&quot;kodeu-beulrog&quot;&gt;코드 블록&lt;/h2&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;rust&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-9 z-d-9&quot;&gt;fn&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt; main&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;)&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt; {&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;    println!&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;천천히 자라는 기록&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;)&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;;&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt;}&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;shellscript&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt;zola&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; build&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-4&quot;&gt; &amp;amp;&amp;amp;&lt;/span&gt;&lt;span class=&quot;z-l-3 z-l-i z-d-2 z-d-i&quot;&gt; zola&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-7&quot;&gt; serve&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;h2 id=&quot;pyo&quot;&gt;표&lt;/h2&gt;
+&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;토큰&lt;/th&gt;&lt;th&gt;라이트&lt;/th&gt;&lt;th&gt;다크&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;surface-100&lt;/code&gt;&lt;/td&gt;&lt;td&gt;#f2f4f0&lt;/td&gt;&lt;td&gt;#0f1612&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;&lt;code&gt;forest-700&lt;/code&gt;&lt;/td&gt;&lt;td&gt;#3d5e46&lt;/td&gt;&lt;td&gt;#9cc4a2&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;h3 id=&quot;mogrog&quot;&gt;목록&lt;/h3&gt;
+&lt;ol&gt;
+&lt;li&gt;첫째&lt;/li&gt;
+&lt;li&gt;둘째
+&lt;ul&gt;
+&lt;li&gt;중첩 항목&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ol&gt;
+&lt;hr /&gt;
+&lt;p&gt;각주도 쓸 수 있다.&lt;sup class=&quot;footnote-reference&quot;&gt;&lt;a href=&quot;#1&quot;&gt;1&lt;/a&gt;&lt;/sup&gt;&lt;/p&gt;
+&lt;div class=&quot;footnote-definition&quot; id=&quot;1&quot;&gt;&lt;sup class=&quot;footnote-definition-label&quot;&gt;1&lt;/sup&gt;
+&lt;p&gt;각주는 보조 텍스트 색으로 작게 표시된다.&lt;/p&gt;
+&lt;/div&gt;
+</content>
+        
+    </entry>
+</feed>

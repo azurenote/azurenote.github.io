@@ -1,0 +1,332 @@
+/* Sage — Zola theme styles. Colors, spacing and radii come only from tokens.css. */
+
+.sb-root {
+  color: var(--ink);
+  background: var(--surface-100);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 30px;
+}
+
+/* ---------- 1. 배경 컨테이너와 블러 베일 ----------
+   그림은 static/css/bg/<이름>.css 와 templates/backgrounds/<이름>.html 이 맡는다. */
+
+.sb-bg {
+  display: block;   /* 마크업의 hidden 을 되돌린다(스타일시트가 없을 때만 숨겨진다) */
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--surface-100);
+}
+
+/* 글로우: 아주 흐린 큰 원 두 개. 어느 배경에서든 빈 공간을 채운다 */
+.sb-bg__glow {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(var(--blur-glow));
+  will-change: transform;
+  animation: sb-breathe 24s ease-in-out infinite alternate;
+}
+.sb-bg__glow--1 { width: 60%; top: -30%; right: -12%; background: var(--sage-400); opacity: 0.45; }
+.sb-bg__glow--2 { width: 46%; top: 10%; left: -20%; background: var(--forest-900); opacity: 0.22; animation-duration: 32s; animation-direction: alternate-reverse; }
+
+@keyframes sb-breathe {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(-8%, 10%) scale(1.15); }
+}
+
+/* 베일: 스크롤 깊이(--sb-p)만큼 나타나 배경 전체를 흐린다 */
+.sb-bg__veil {
+  position: absolute;
+  inset: 0;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(var(--blur-bg)) saturate(1.2);
+  backdrop-filter: blur(var(--blur-bg)) saturate(1.2);
+  opacity: var(--sb-p, 0); /* 블러 진행도 0–1, SageBlog.watchScroll이 루트에 갱신 */
+}
+[data-mode="direction"] .sb-bg__veil { transition: opacity 500ms ease; }
+
+/* ---------- 2. 글래스 헤더 ---------- */
+
+.sb-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--space-16);
+  padding: 0 var(--space-6);
+  border-bottom: 1px solid transparent;
+  transition: transform 350ms ease, background-color 350ms ease, border-color 350ms ease;
+}
+[data-scrolled="true"] .sb-header {
+  /* 바탕색과 같은 불투명도로 덮으면 단색 띠처럼 보인다. 반쯤만 덮고 덜 흐려 아래 글과 배경이 비치게 한다 */
+  background: var(--glass);   /* color-mix 를 모르는 브라우저용 */
+  background: color-mix(in srgb, var(--surface-200) 48%, transparent);
+  -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(1.6);
+  backdrop-filter: blur(var(--blur-glass)) saturate(1.6);
+  border-bottom-color: var(--line);
+  border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent);
+  box-shadow: 0 6px 24px -18px rgba(33, 52, 40, 0.35);
+}
+/* direction 모드에서만: 내릴 때 숨기고 올릴 때 다시 보인다 */
+[data-mode="direction"][data-scroll="down"] .sb-header { transform: translateY(-100%); }
+
+.sb-header__brand {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+.sb-header__brand span { color: var(--forest-700); }
+.sb-nav { display: flex; gap: var(--space-6); }
+.sb-nav a {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+.sb-nav a:hover, .sb-nav a[aria-current="page"] { color: var(--forest-700); }
+
+/* ---------- 3. 레이아웃 ---------- */
+
+.sb-main {
+  position: relative;
+  z-index: 1;
+  max-width: calc(var(--list-width) + 2 * var(--space-6));
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6) var(--space-16);
+}
+.sb-main--read { max-width: calc(var(--content-width) + 2 * var(--space-6)); }
+.sb-hero { padding: var(--space-16) 0 var(--space-12); text-align: center; }
+.sb-hero h1 {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: 56px;
+  line-height: 60px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.sb-hero p { margin: 0 auto; color: var(--ink-muted); max-width: 32em; }
+.sb-section-title {
+  margin: 0 0 var(--space-6);
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+}
+.sb-list { display: grid; gap: var(--space-6); grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+
+@media (max-width: 640px) {
+  .sb-hero { padding: var(--space-12) 0 var(--space-8); }
+  .sb-hero h1 { font-size: 40px; line-height: 46px; }
+  .sb-main { padding-left: var(--space-4); padding-right: var(--space-4); }
+  .sb-header { padding: 0 var(--space-4); }
+}
+
+/* ---------- 4. 포스트 카드 ---------- */
+
+.sb-card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(var(--blur-glass));
+  backdrop-filter: blur(var(--blur-glass));
+  color: inherit;
+  text-decoration: none;
+  transition: transform 250ms ease, border-color 250ms ease, box-shadow 250ms ease;
+}
+.sb-card:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: var(--shadow-card); }
+.sb-card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.sb-card__meta {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+.sb-card__title {
+  margin: var(--space-3) 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+.sb-card:hover .sb-card__title { color: var(--forest-700); }
+.sb-card__excerpt { margin: 0 0 var(--space-4); font-size: 15px; line-height: 24px; color: var(--ink-muted); }
+.sb-card .sb-tags { margin-top: auto; }
+.sb-tags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* ---------- 5. 태그 ---------- */
+
+.sb-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--sage-200);
+  color: var(--forest-700);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.sb-tag::before { content: "#"; opacity: 0.6; margin-right: 2px; }
+a.sb-tag:hover { background: var(--forest-700); color: var(--on-accent); }
+
+/* ---------- 6. 본문(Prose) ---------- */
+
+.sb-prose { max-width: var(--content-width); font-size: 17px; line-height: 30px; color: var(--ink); }
+.sb-prose h2 { margin: var(--space-12) 0 var(--space-4); font-family: var(--font-display); font-size: 24px; line-height: 32px; font-weight: 600; }
+.sb-prose p { margin: 0 0 var(--space-4); }
+.sb-prose a { color: var(--forest-700); text-decoration: underline; text-decoration-color: var(--sage-400); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.sb-prose a:hover { text-decoration-color: var(--forest-700); }
+.sb-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--sage-200);
+}
+.sb-prose pre {
+  margin: var(--space-6) 0;
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-md);
+  background: var(--surface-300);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 22px;
+}
+.sb-prose pre code { padding: 0; background: none; font-size: inherit; }
+.sb-prose blockquote {
+  position: relative;
+  margin: var(--space-8) 0;
+  padding: 0 0 0 var(--space-12);
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 32px;
+  color: var(--ink);
+}
+.sb-prose blockquote::before {
+  content: "\201C";
+  position: absolute;
+  left: 0;
+  top: -8px;
+  font-size: 56px;
+  line-height: 1;
+  color: var(--sage-600);
+}
+.sb-prose ::selection { background: var(--sage-200); }
+
+/* ---------- 모션 줄이기 ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-bg__glow { animation: none; }
+  .sb-bg__veil, .sb-header, .sb-card { transition: none; }
+}
+
+/* ---------- 8. Zola 테마 전용 ---------- */
+
+html { scroll-padding-top: var(--space-16); }
+body.sb-root { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+body.sb-root > .sb-main { flex: 1; width: 100%; box-sizing: border-box; }
+a { color: var(--forest-700); }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.sb-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.sb-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.sb-icon-btn:hover { color: var(--forest-700); border-color: var(--line-strong); }
+.sb-icon-btn svg { width: 16px; height: 16px; }
+.sb-nav { align-items: center; }
+
+/* 글 상세 머리 */
+.sb-page-head { padding: var(--space-12) 0 var(--space-8); }
+.sb-page-head h1 {
+  margin: var(--space-3) 0 var(--space-4);
+  font-family: var(--font-display);
+  font-size: 36px;
+  line-height: 44px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.sb-page-head .sb-lede { margin: 0 0 var(--space-4); color: var(--ink-muted); }
+@media (max-width: 640px) { .sb-page-head h1 { font-size: 28px; line-height: 36px; } }
+
+/* 본문 보강: 목록·표·이미지·각주·하이라이트 */
+.sb-prose ul, .sb-prose ol { margin: 0 0 var(--space-4); padding-left: var(--space-6); }
+.sb-prose li { margin: var(--space-1) 0; }
+.sb-prose img { max-width: 100%; height: auto; border-radius: var(--radius-lg); }
+.sb-prose hr { border: 0; border-top: 1px solid var(--line); margin: var(--space-12) 0; }
+.sb-prose table { width: 100%; border-collapse: collapse; margin: var(--space-6) 0; font-size: 15px; line-height: 24px; }
+.sb-prose th, .sb-prose td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); text-align: left; }
+.sb-prose th { font-weight: 600; }
+.sb-prose h3 { margin: var(--space-8) 0 var(--space-3); font-size: 19px; line-height: 28px; font-weight: 600; }
+.sb-prose .footnote-definition { font-size: 15px; line-height: 24px; color: var(--ink-muted); }
+.sb-prose pre[style] { border: 1px solid var(--line); }
+
+/* 이전·다음 글 */
+.sb-pager {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  margin-top: var(--space-16);
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--line);
+}
+.sb-pager a {
+  display: block;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-glass);
+  text-decoration: none;
+  color: var(--ink);
+}
+.sb-pager a:hover { border-color: var(--line-strong); }
+.sb-pager small { display: block; font-family: var(--font-mono); font-size: 12px; line-height: 18px; color: var(--ink-muted); }
+.sb-pager .next { text-align: right; grid-column: 2; }
+
+/* 목록 페이지네이션 */
+.sb-pagination { display: flex; justify-content: center; align-items: center; gap: var(--space-4); margin-top: var(--space-12); font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.sb-pagination a { color: var(--forest-700); text-decoration: none; font-weight: 500; }
+
+/* 태그 모아보기 */
+.sb-tag-cloud { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.sb-tag small { margin-left: var(--space-1); opacity: 0.7; }
+
+/* 푸터 */
+.sb-footer {
+  position: relative;
+  z-index: 1;
+  padding: var(--space-8) var(--space-6);
+  text-align: center;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink-muted);
+}
+.sb-footer a { color: inherit; }

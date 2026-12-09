@@ -1,0 +1,69 @@
+/* Sage — generated from the Sage Blog Theme design system tokens.json. Edit tokens there, then regenerate. */
+
+:root, [data-theme="light"] {
+  --surface-100: #f2f4f0;
+  --surface-200: #fafbf8;
+  --surface-300: #e7ebe4;
+  --surface-glass: rgba(250, 251, 248, 0.74);
+  --ink: #1c231e;
+  --ink-muted: #57615a;
+  --line: #d6dcd2;
+  --line-strong: #b4bfb1;
+  --sage-200: #dde6d8;
+  --sage-400: #a7bea3;
+  --sage-600: #6e8f71;
+  --forest-700: #3d5e46;
+  --forest-900: #213428;
+  --slate-400: #9aa39c;
+  --slate-600: #646d67;
+  --on-accent: #f4f7f2;
+  --glass: rgba(242, 244, 240, 0.66);
+  --focus-ring: var(--forest-700);
+  --shadow-card: 0 1px 2px rgba(28, 35, 30, 0.04), 0 8px 24px rgba(33, 52, 40, 0.06);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --surface-100: #0f1612;
+  --surface-200: #16201a;
+  --surface-300: #1e2a23;
+  --surface-glass: rgba(22, 32, 26, 0.72);
+  --ink: #e4ebe5;
+  --ink-muted: #9eaaa1;
+  --line: #26332b;
+  --line-strong: #35463b;
+  --sage-200: #1f2d25;
+  --sage-400: #4a6a52;
+  --sage-600: #6f9677;
+  --forest-700: #9cc4a2;
+  --forest-900: #2f4a38;
+  --slate-400: #4c5650;
+  --slate-600: #7d877f;
+  --on-accent: #0f1a13;
+  --glass: rgba(15, 22, 18, 0.62);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+  color-scheme: dark;
+}
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --content-width: 680px;
+  --list-width: 1040px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --blur-glow: 64px;
+  --blur-bg: 20px;
+  --blur-glass: 10px;
+  --font-display: "Noto Serif KR", "Iowan Old Style", Georgia, serif;
+  --font-sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}

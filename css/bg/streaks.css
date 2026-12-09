@@ -1,0 +1,51 @@
+/* Sage 배경: streaks — -35° 알약 스트릭과 글로우 */
+
+/* 1b. 스트릭: -35° 기울어진 알약들이 대각선으로 천천히 흘러내린다 */
+.sb-bg__streaks {
+  position: absolute;
+  inset: -25%;
+  transform: rotate(-35deg);
+}
+.sb-bg__streaks > i {
+  position: absolute;
+  left: 0;
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
+  border-radius: var(--radius-pill);
+  background: var(--c);
+  opacity: var(--o);
+  will-change: transform;
+  animation: sb-flow var(--d) linear var(--dl) infinite;
+}
+.sb-bg__streaks > i:nth-child(1)  { --y: 8%;  --w: 22%; --k: 5.55; --h: 36px; --c: var(--sage-400);   --o: 0.55; --d: 26s; --dl: -3s; }
+.sb-bg__streaks > i:nth-child(2)  { --y: 16%; --w: 34%; --k: 3.94; --h: 48px; --c: var(--forest-700); --o: 0.28; --d: 34s; --dl: -20s; }
+.sb-bg__streaks > i:nth-child(3)  { --y: 24%; --w: 18%; --k: 6.56; --h: 28px; --c: var(--slate-400);  --o: 0.5;  --d: 22s; --dl: -9s; }
+.sb-bg__streaks > i:nth-child(4)  { --y: 33%; --w: 28%; --k: 4.57; --h: 56px; --c: var(--sage-600);   --o: 0.45; --d: 30s; --dl: -14s; }
+.sb-bg__streaks > i:nth-child(5)  { --y: 41%; --w: 16%; --k: 7.25; --h: 24px; --c: var(--forest-900); --o: 0.5;  --d: 24s; --dl: -2s; }
+.sb-bg__streaks > i:nth-child(6)  { --y: 49%; --w: 38%; --k: 3.63; --h: 44px; --c: var(--sage-400);   --o: 0.4;  --d: 38s; --dl: -27s; }
+.sb-bg__streaks > i:nth-child(7)  { --y: 57%; --w: 20%; --k: 6;    --h: 32px; --c: var(--slate-400);  --o: 0.45; --d: 28s; --dl: -11s; }
+.sb-bg__streaks > i:nth-child(8)  { --y: 64%; --w: 26%; --k: 4.85; --h: 52px; --c: var(--forest-700); --o: 0.24; --d: 32s; --dl: -6s; }
+.sb-bg__streaks > i:nth-child(9)  { --y: 72%; --w: 14%; --k: 8.14; --h: 24px; --c: var(--sage-600);   --o: 0.55; --d: 20s; --dl: -15s; }
+.sb-bg__streaks > i:nth-child(10) { --y: 80%; --w: 30%; --k: 4.33; --h: 40px; --c: var(--sage-400);   --o: 0.45; --d: 36s; --dl: -22s; }
+.sb-bg__streaks > i:nth-child(11) { --y: 88%; --w: 22%; --k: 5.55; --h: 30px; --c: var(--forest-900); --o: 0.4;  --d: 26s; --dl: -8s; }
+.sb-bg__streaks > i:nth-child(12) { --y: 94%; --w: 18%; --k: 6.56; --h: 46px; --c: var(--slate-400);  --o: 0.35; --d: 30s; --dl: -18s; }
+
+/* 1c. 페이드: 아래로 갈수록 바탕색으로 가라앉혀 본문 뒤를 조용하게 */
+.sb-bg__fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 35%, var(--surface-100) 96%);
+  opacity: 0.8;
+}
+
+@keyframes sb-flow {
+  from { transform: translateX(calc(var(--k) * 100%)); }
+  to   { transform: translateX(-100%); }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-bg__streaks > i { animation: none; }
+  .sb-bg__streaks > i { transform: translateX(calc(var(--k) * 40%)); }
+}
